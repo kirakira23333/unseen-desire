@@ -327,7 +327,7 @@ public class Mod : ModBase // <= Do not Remove.
         try { _keyConfigMenu = new KeyConfigMenu(); }
         catch (Exception ex) { LogError($"[KeyConfig] start FAILED: {ex.GetType().Name}: {ex.Message}"); }
 
-        try { _checkPrompt = new CheckPrompt(); }
+        try { if (_hooks != null) _checkPrompt = new CheckPrompt(_hooks); }
         catch (Exception ex) { LogError($"[Check] start FAILED: {ex.GetType().Name}: {ex.Message}"); }
 
         try { _sayuriPaintings = new SayuriPaintings(); }

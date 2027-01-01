@@ -58,6 +58,34 @@ internal static unsafe class KeyBindings
     /// the game draws them right now; null when none can be read.</summary>
     internal static string? Keys(int action) => PadInUse ? Buttons(action) : KeyboardKeys(action);
 
+    /// <summary>The single key or controller icon the game puts on a field prompt.</summary>
+    internal static string PromptKey(int action)
+    {
+        nint input = 0;
+        int device = 0;
+        if (!TryReadRaw(InputManager, &input, 8) || !TryReadRaw(input + DeviceOffset, &device, 4)) return "";
+        if (device != KeyboardDevice)
+        {
+            int icon = 0;
+            nint name = 0;
+            if (!TryReadRaw(input + 0x38 + action * 4, &icon, 4) || (uint)icon >= 88 ||
+                !TryReadRaw(BaseAddress + 0x196E150 + icon * 8, &name, 8)) return "";
+            return ReadCStringRpm(name, 32).ToUpperInvariant();
+        }
+
+        // The keyboard resource holds UTF-8 names indexed by the primary binding's HID usage.
+        var keys = Usages(action);
+        if (keys.Length == 0) return "";
+        int usage = keys[0] is >= 240 and <= 242 ? keys[0] - 16 : keys[0];
+        nint manager = 0, names = 0, pool = 0;
+        int offset = 0;
+        byte* text = stackalloc byte[32];
+        if (!TryReadRaw(BaseAddress + 0x2537148, &manager, 8) || !TryReadRaw(manager + 0x60, &names, 8) ||
+            !TryReadRaw(names + 0x1C8 + usage * 4, &offset, 4) || offset < 0 ||
+            !TryReadRaw(names + 0x9C8, &pool, 8) || !TryReadRaw(pool + offset, text, 32)) return "";
+        return System.Text.Encoding.UTF8.GetString(text, 32).Split('\0')[0].Trim();
+    }
+
     /// <summary>The game's own mask of the pad buttons bound to <paramref name="action"/> (KeyConfigMenu.PadButtons' bits), 0 when none or unreadable.</summary>
     internal static ushort PadMask(int action)
     {
