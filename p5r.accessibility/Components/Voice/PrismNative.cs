@@ -15,6 +15,7 @@ namespace p5r.accessibility.Components.Voice;
 internal sealed class PrismNative : IDisposable
 {
     private const string Dll = "prism.dll";
+    private const ulong Zdsr = 0x3D93C56C9E7F2A2E;
     internal const int NotImplemented = 3;           // PRISM_ERROR_NOT_IMPLEMENTED: a backend without output; speak instead
 
     /// <summary>PrismConfig (include/prism.h), blittable: the bool as a byte.</summary>
@@ -106,11 +107,20 @@ internal sealed class PrismNative : IDisposable
     public string Name(nint backend) => Marshal.PtrToStringUTF8(prism_backend_name(backend)) ?? "a screen reader";
 
     /// <summary>Speaks the text (and brailles it where the backend can); a PrismError, 0 when it worked.</summary>
-    public int Output(nint backend, string text, bool interrupt)
+    public int Output(nint backend, ulong id, string text, bool interrupt)
     {
         byte[] utf8 = Encoding.UTF8.GetBytes(text + "\0");
-        int error = prism_backend_output(backend, utf8, interrupt ? (byte)1 : (byte)0);
-        return error == NotImplemented ? prism_backend_speak(backend, utf8, interrupt ? (byte)1 : (byte)0) : error;
+        byte cut = interrupt ? (byte)1 : (byte)0;
+        if (id == Zdsr)
+        {
+            // A braille error must not replay speech that ZDSR already accepted.
+            int speech = prism_backend_speak(backend, utf8, cut);
+            if (speech == 0) prism_backend_braille(backend, utf8);
+            return speech;
+        }
+
+        int error = prism_backend_output(backend, utf8, cut);
+        return error == NotImplemented ? prism_backend_speak(backend, utf8, cut) : error;
     }
 
     /// <summary>The braille display only (a backend without braille: <see cref="NotImplemented"/>).</summary>

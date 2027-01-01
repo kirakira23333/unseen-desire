@@ -62,12 +62,12 @@ internal static class PrismOutput
         {
             if (_api.TakeChanged()) Pick();
             if (_backend == 0) return;
-            int error = _api.Output(_backend, text, interrupt);
+            int error = _api.Output(_backend, _id, text, interrupt);
             if (error == 0) return;
             Log($"[Speech] {Using} failed ({_api.ErrorName(error)}): choosing again");
             Drop();
             Pick();
-            if (_backend != 0) _api.Output(_backend, text, interrupt);
+            if (_backend != 0) _api.Output(_backend, _id, text, interrupt);
         }
     }
 
