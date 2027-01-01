@@ -126,7 +126,6 @@ public sealed class PackageSync
         var old = Installed(modsDir);
         if (old == null) return 0;
         var keep = new HashSet<string>(release.Files.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
-        keep.Add($"Mods/{Product.ModId}/sounds.pak");
         string ourRoot = Path.GetFullPath(Path.Combine(modsDir, Product.ModId));
         int n = 0;
         foreach (var f in old.Files)

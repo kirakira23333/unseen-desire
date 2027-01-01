@@ -15,8 +15,7 @@ nine of its languages: English, French, Italian, German, Spanish, Japanese, Kore
 
 Run the [online installer](https://github.com/kirakira23333/unseen-desire/releases/latest/download/Unseen-Desire-Installer.exe)
 with the game closed. It downloads this fork's latest release, installs Reloaded II if needed and extracts data from
-your copy of the game. Run it again to update. This fork ships the public navigation and interaction sounds and
-keeps an existing sounds.pak on update.
+your copy of the game. Run it again to update.
 
 ## This repository
 

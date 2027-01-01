@@ -1,7 +1,6 @@
 """Run after build.ps1 with the clean upstream release directory and release notes as arguments."""
 import json
 from pathlib import Path
-import shutil
 import sys
 import tempfile
 import urllib.request
@@ -25,9 +24,6 @@ def build(upstream, notes):
         mods = Path(tmp) / "Mods"
         br.copy_tree(upstream / "Mods", mods)
         mod = mods / br.MOD_ID
-        (mod / "sounds.pak").unlink(missing_ok=True)
-        for sound in (Path(br.REPO) / "database" / "sounds").glob("*.wav"):
-            shutil.copyfile(sound, mod / sound.name)
         br.copy_tree(built, mod)
         (mod / "README.txt").write_text(br.render_readme(version), encoding="utf-8")
         versions = {p.parent.name: json.loads(p.read_text("utf-8-sig"))["ModVersion"]
