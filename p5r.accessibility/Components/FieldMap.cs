@@ -190,6 +190,7 @@ internal unsafe class FieldMap
     private void Poll()
     {
         Mode mode = Mode.None;
+        var localCoop = new LocalConfidants();
         string? seen = null, spoken = null;
         int spokenStation = -1;
         bool spokenCard = false;
@@ -218,6 +219,7 @@ internal unsafe class FieldMap
                 if (!open || !palace && !overviewUp && !r1 && !lmapUp)
                 {
                     Array.Clear(_capSeen);
+                    localCoop.Clear();
                     // the station map's route ends with the map; a map that was up counts a new visit for its scanner (before mode is reset)
                     if (mode != Mode.None) RailRoute.MapClosed();
                     else RailRoute.ClearTarget();
@@ -241,11 +243,10 @@ internal unsafe class FieldMap
                 int station = -1, routeNow = -1;
                 bool cardUp = false;
                 string extra = "";
-                (nint Destination, int InsertAt) coop = default;
                 if (select != 0 && message != 0)
                 {
                     now = Mode.List;
-                    line = ListLine(select, message, out coop);
+                    line = ListLine(select, message, localCoop);
                 }
                 else if (overview != 0)
                 {
@@ -280,9 +281,6 @@ internal unsafe class FieldMap
                 }
                 spoken = line;
 
-                // Only look up nearby NPCs when the destination is about to be spoken.
-                if (coop.Destination != 0 && DestinationNames(coop.Destination) is { Length: > 0 } names)
-                    line = line.Insert(coop.InsertAt, ", " + names);
                 string say = line;
                 // Opening or closing the card on the SAME station: the name, fare and description
                 // were just heard — say only what changed.
@@ -330,9 +328,8 @@ internal unsafe class FieldMap
     }
 
     /// <summary>"Backstreets, 2 of 3. Should I explore around...?"</summary>
-    private static string? ListLine(nint select, nint message, out (nint Destination, int InsertAt) coop)
+    private static string? ListLine(nint select, nint message, LocalConfidants localCoop)
     {
-        coop = default;
         ushort state = 0;
         int* c = stackalloc int[2];
         int count = 0;
@@ -349,16 +346,51 @@ internal unsafe class FieldMap
         string name = DialogueReader.ReadText(destination);
         if (name.Length == 0 || name == "NULL") return null;   // lang: id
 
-        // The game marks today's Confidant destinations with kinds 4 and 29 on the district list.
         int flags = 0;
-        if (rec[1] is 4 or 29 && TryReadRaw(message + 0x28, &flags, 4) && (flags & 4) == 0)
+        if (TryReadRaw(message + 0x28, &flags, 4) && (flags & 4) == 0)
         {
-            name += ", " + ModWords.Get("map.has_confidant", "Confidant here");
-            coop = (destination, name.Length);
+            localCoop.Open(message, names, count);
+            if (rec[1] is 4 or 29)
+            {
+                name += ", " + ModWords.Get("map.has_confidant", "Confidant here");
+                if (localCoop.At(destination) is { Length: > 0 } people) name += ", " + people;
+            }
         }
         string line = $"{name}, {ModWords.Of(row + 1, count)}.";
         // the hint in the game's language, off its own art (FIELD\PANEL\MSGSEL\MAP_TRAIN_ICON.SPD; ScreenWords "map.hint.KIND", RE §153)
         return Hints.TryGetValue(rec[1], out var hint) ? $"{line} {ScreenWords.Get($"map.hint.{rec[1]}", hint)}" : line;
+    }
+
+    // Read marked destinations when the list opens, while the map still shows the player's area.
+    // A different preview can temporarily hide those markers. Keep confirmed names until the map closes.
+    private sealed class LocalConfidants
+    {
+        private readonly Dictionary<nint, string> _names = new();
+        private nint _table;
+
+        internal void Clear()
+        {
+            _table = 0;
+            _names.Clear();
+        }
+
+        internal void Open(nint message, nint table, int count)
+        {
+            if (table == _table) return;
+            _table = table;
+            ushort* row = stackalloc ushort[2];
+            for (int i = 0; i < count; i++)
+                if (TryReadRaw(message + 0x94 + i * 0x14, row, 4) && row[1] is 4 or 29)
+                    At(table + row[0] * 0x38);
+        }
+
+        internal string At(nint destination)
+        {
+            if (_names.TryGetValue(destination, out var names)) return names;
+            names = DestinationNames(destination);
+            if (names.Length > 0) _names[destination] = names;
+            return names;
+        }
     }
 
     private static string DestinationNames(nint destination)
