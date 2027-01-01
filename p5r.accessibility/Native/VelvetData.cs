@@ -100,9 +100,8 @@ internal static unsafe class VelvetData
         return ItemText.Decode(entry + 4 + (nint)offset, 24);
     }
 
-    /// <summary>"Cait Sith, Magician, level 6".</summary>
-    internal static string Persona(PersonaData.Entry e)
-        => e.Arcana is { } arcana ? $"{e.Name}, {arcana}, {Components.ScreenWords.Level} {e.Level}" : $"{e.Name}, {Components.ScreenWords.Level} {e.Level}";
+    internal static Components.Battle.PanelCursor.Row PersonaRow(PersonaData.Entry p, params string?[] extra)
+        => Row(PersonaData.IdentityParts(p.Arcana, p.Name, p.Level).Concat(extra).ToArray());
 
     /// <summary>A row of the panel from its items: I / K read them joined, J / L one by one.</summary>
     internal static Components.Battle.PanelCursor.Row Row(params string?[] items)

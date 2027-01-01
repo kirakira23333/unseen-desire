@@ -144,7 +144,7 @@ internal unsafe class FusionScreens
         if (VelvetData.MouseList(node, 0x18) is not { } list) return null;
         if (PersonaData.Get(list.Cursor) is not { } persona) return null;
 
-        string line = VelvetData.Persona(persona);
+        string line = PersonaData.Identity(persona);
         string? makes = null;
         if (state == 6)
         {
@@ -159,7 +159,7 @@ internal unsafe class FusionScreens
         string intro = VelvetData.Bubble(root) is { } b ? b + " " : "";
         List<Battle.PanelCursor.Row> Rows()
         {
-            var rows = new List<Battle.PanelCursor.Row> { VelvetData.Row(persona.Name, persona.Arcana, $"{ScreenWords.Level} {persona.Level}", $"{ModWords.Of(cursor + 1, count)}") };
+            var rows = new List<Battle.PanelCursor.Row> { VelvetData.PersonaRow(persona, ModWords.Of(cursor + 1, count)) };
             if (makes != null) rows.Add(VelvetData.Row(makes.Split(", ").Select((s, i) => (string?)(i == 0 ? ModWords.Fill("fus.makes_2", "Makes {s1}", ("s1", s)) : s)).ToArray()));
             rows.Add(VelvetData.PlayerRow());
             return rows;
@@ -187,10 +187,10 @@ internal unsafe class FusionScreens
         int cursor = list.Cursor, count = list.Count;
         List<Battle.PanelCursor.Row> Rows() => new()
         {
-            VelvetData.Row(persona.Name, persona.Arcana, $"{ScreenWords.Level} {persona.Level}", $"{ModWords.Of(cursor + 1, count)}"),
+            VelvetData.PersonaRow(persona, ModWords.Of(cursor + 1, count)),
             VelvetData.PlayerRow(),
         };
-        return new Said($"detain|{list.Cursor}", intro, $"{VelvetData.Persona(persona)}. {ModWords.Of(list.Cursor + 1, list.Count)}.", Rows, "detain");
+        return new Said($"detain|{list.Cursor}", intro, $"{PersonaData.Identity(persona)}. {ModWords.Of(list.Cursor + 1, list.Count)}.", Rows, "detain");
     }
 
     // ---- Lockdown: the incense list ----
@@ -235,7 +235,7 @@ internal unsafe class FusionScreens
         if (PersonaStatusPage.ShownFlags(PersonaStatusPage.Work) is not null && PersonaStatusPage.Fields(PersonaStatusPage.Work) is { } f
             && ItemText.Name(ItemText.SectionPersona, f.Id) is { } personaName)
         {
-            persona = PersonaData.Arcana(f.Id) is { } arcana ? $"{personaName}, {arcana}, {ScreenWords.Level} {f.Level}" : $"{personaName}, {ScreenWords.Level} {f.Level}";
+            persona = string.Join(", ", PersonaData.IdentityParts(PersonaData.Arcana(f.Id), personaName, f.Level));
             stats = string.Join(", ", f.Stats.Select((v, i) => $"{StatNames[i]} {v}"));
             var ups = new List<string>();
             for (int i = 0; i < 5; i++)
@@ -276,7 +276,7 @@ internal unsafe class FusionScreens
         if (VelvetData.MouseList(node, 0x18) is not { } list) return null;
         if (state == 5) _gallowsChosen = list.Cursor;                      // what the sacrifice step marks SELECTED
         if (PersonaData.Get(list.Cursor) is not { } persona) return null;
-        string line = VelvetData.Persona(persona);
+        string line = PersonaData.Identity(persona);
         if (PersonaData.InLockdown(list.Cursor)) line += ModWords.Get("fus.not_available", ", not available");
         if (state == 7 && list.Cursor == _gallowsChosen) line += ModWords.Get("fus.selected", ", selected");
         string intro = VelvetData.Bubble(root) is { } b ? b + " " : "";
@@ -284,9 +284,9 @@ internal unsafe class FusionScreens
         bool locked = PersonaData.InLockdown(cursor), chosen = state == 7 && cursor == _gallowsChosen;
         List<Battle.PanelCursor.Row> Rows() => new()
         {
-            VelvetData.Row(persona.Name, persona.Arcana, $"{ScreenWords.Level} {persona.Level}", locked ? ModWords.Get("fus.not_available_item", "not available") : null,
+            VelvetData.PersonaRow(persona, locked ? ModWords.Get("fus.not_available_item", "not available") : null,
                 chosen ? ModWords.Get("fus.selected_item", "selected") : null,
-                $"{ModWords.Of(cursor + 1, count)}"),
+                ModWords.Of(cursor + 1, count)),
             VelvetData.PlayerRow(),
         };
         return new Said($"gallows{state}|{list.Cursor}", intro, $"{line}. {ModWords.Of(list.Cursor + 1, list.Count)}.", Rows, $"gallows{state}");
@@ -321,7 +321,7 @@ internal unsafe class FusionScreens
         for (nint p = 0; count < 32 && TryReadRaw(work + 0x40 + (nint)count * 0x18, &p, 8) && p >= 0x10000; count++) { }
         if ((uint)row >= (uint)count || !TryReadRaw(work + 0x40 + (nint)row * 0x18, &entry, 8)) return null;
         if (PersonaData.At(entry) is not { } persona) return null;
-        string line = VelvetData.Persona(persona);
+        string line = PersonaData.Identity(persona);
         ushort item = 0, material = 0;
         // during an alarm, Tab on the verify screen turns the card to the NORMAL version (state 12; Tab again → 11)
         bool alarm = GameFlags.IsSet(FusionAlarm) == true && state != StateVerifyNormal;
@@ -360,7 +360,7 @@ internal unsafe class FusionScreens
         {
             var rows = new List<Battle.PanelCursor.Row>
             {
-                VelvetData.Row(persona.Name, persona.Arcana, $"{ScreenWords.Level} {persona.Level}", locked ? ModWords.Get("fus.not_available_row", "not available") : null, $"{ModWords.Of(n + 1, count)}"),
+                VelvetData.PersonaRow(persona, locked ? ModWords.Get("fus.not_available_row", "not available") : null, ModWords.Of(n + 1, count)),
             };
             if (shown != null) rows.Add(RowOf(ModWords.Fill("fus.becomes_2", "Becomes {s1}", ("s1", shown)), ItemParts(resultItem, owned: true, stamp: true)));
             else if (hidden) rows.Add(VelvetData.Row(ModWords.Get("fus.result_unknown_2", "Result unknown"), ModWords.Get("fus.cannot_be_created", "Cannot be created"), ModWords.Get("fus.no_known_wielder", "No known wielder")));
@@ -440,10 +440,10 @@ internal unsafe class FusionScreens
         return work != 0 && TryReadRaw(work + 0x28, &state, 4) ? state : -1;
     }
 
-    /// <summary>"Eligor, Emperor, level 16, new, level too high" — with the reasons the game would refuse it.</summary>
+    /// <summary>"Emperor, Eligor, level 16, new, level too high" — with the reasons the game would refuse it.</summary>
     private static string ResultNote(PersonaData.Entry result, bool isNew)
     {
-        string note = VelvetData.Persona(result);
+        string note = PersonaData.Identity(result);
         if (isNew) note += ModWords.Get("fus.new", ", new");
         if (Party.Stats(1) is { } me && result.Level > me.Level) note += ModWords.Get("fus.level_too_high", ", level too high");
         if (InStock(result.Id)) note += ModWords.Get("fus.already_owned", ", already owned");
@@ -805,13 +805,13 @@ internal unsafe class FusionScreens
     private static Battle.PanelCursor.Row NeedsRow(List<string> needs)
         => needs.Count == 0 ? VelvetData.Row(ModWords.Get("fus.no_materials_shown", "No materials shown")) : new(ModWords.Fill("fus.needs_row", "Needs {s1}.", ("s1", string.Join("; ", needs))), needs);
 
-    /// <summary>A fusion material as the list draws it: "Berith, Hierophant, level 9, from the compendium for 3,225 yen" ·
-    /// "Eligor, Emperor, level 16, you don't have it" · "…, you have it" (Haru: "x you have y").</summary>
+    /// <summary>A fusion material with its level, ownership and summoning cost.</summary>
     private static string Material(int id, Dictionary<int, int> stock, uint summonCost)
     {
         string name = ItemText.Name(ItemText.SectionPersona, id) ?? ModWords.Fill("fus.persona", "Persona {s1}", ("s1", id));
-        var parts = new List<string> { name };
+        var parts = new List<string>();
         if (PersonaData.Arcana(id) is { } arcana) parts.Add(arcana);
+        parts.Add(name);
         if (stock.TryGetValue(id, out int own))
         {
             parts.Add($"{ScreenWords.Level} {own}");
@@ -897,10 +897,10 @@ internal unsafe class FusionScreens
             if (PersonaData.Get(cursor) is not { } persona) return null;
             List<Battle.PanelCursor.Row> OfferRows() => new()
             {
-                VelvetData.Row(persona.Name, persona.Arcana, $"{ScreenWords.Level} {persona.Level}", $"{ModWords.Of(cursor + 1, count)}"),
+                VelvetData.PersonaRow(persona, ModWords.Of(cursor + 1, count)),
                 VelvetData.PlayerRow(),
             };
-            return new Said($"puboffer|{cursor}", bubble, $"{VelvetData.Persona(persona)}. {ModWords.Of(cursor + 1, count)}.", OfferRows, "puboffer");
+            return new Said($"puboffer|{cursor}", bubble, $"{PersonaData.Identity(persona)}. {ModWords.Of(cursor + 1, count)}.", OfferRows, "puboffer");
         }
 
         int offered = -1;
@@ -911,7 +911,7 @@ internal unsafe class FusionScreens
         var head = ResultHead(result);
         if (PersonaData.StockLevels().ContainsKey(result.Id)) head.Add(ModWords.Get("fus.owned", "owned"));
         if (Party.Stats(1) is { } me && result.Level > me.Level) head.Add(ModWords.Get("fus.level_too_high_2", "level too high"));
-        string with = ModWords.Fill("fus.with", "with {s1}", ("s1", VelvetData.Persona(theirs))), offering = ModWords.Fill("fus.offering", "Offering {s1}", ("s1", VelvetData.Persona(mine)));
+        string with = ModWords.Fill("fus.with", "with {s1}", ("s1", PersonaData.Identity(theirs))), offering = ModWords.Fill("fus.offering", "Offering {s1}", ("s1", PersonaData.Identity(mine)));
         string line = string.Join(", ", head.Where(h => h != null)) + $"; {with}. {ModWords.Of(cursor + 1, count)}.";
         // Entering says Igor's line and the offered Persona; Q / E (a new offered Persona, a new list) says only the offered one.
         string intro = (_pubOffered >= 0 && _pubOffered != offered ? "" : bubble) + offering + ". ";
@@ -920,7 +920,7 @@ internal unsafe class FusionScreens
         List<Battle.PanelCursor.Row> Rows() => new()
         {
             VelvetData.Row(head.ToArray()),
-            VelvetData.Row(ModWords.Fill("fus.with_2", "With {s1}", ("s1", theirs.Name)), theirs.Arcana, $"{ScreenWords.Level} {theirs.Level}"),
+            VelvetData.Row(ModWords.Fill("fus.with_2", "With {s1}", ("s1", PersonaData.Identity(theirs))).Split(", ")),
             VelvetData.Row(offering.Split(", ").Cast<string?>().ToArray()),
             VelvetData.PlayerRow(),
         };
@@ -960,7 +960,7 @@ internal unsafe class FusionScreens
         if ((uint)row >= (uint)count || !TryReadRaw(work + 0x66A0 + (nint)row * 8, &entry, 8) || entry < 0x10000) return null;
         if (PersonaData.At(entry) is not { } persona) return null;
         string intro = ModWords.Get("fus.register_personas", "Register Personas. ") + (VelvetData.Bubble(root) is { } b ? b + " " : "");
-        return new Said($"register|{row}|{persona.Id}", intro, $"{VelvetData.Persona(persona)}. {ModWords.Of(row + 1, count)}.");
+        return new Said($"register|{row}|{persona.Id}", intro, $"{PersonaData.Identity(persona)}. {ModWords.Of(row + 1, count)}.");
     }
 
     private static Said? Compendium(nint root)
@@ -987,7 +987,8 @@ internal unsafe class FusionScreens
         uint price = *(uint*)(e + 0x30);
         bool unregistered = *(ushort*)(e + 0x34) != 0;
         string arcana = PersonaData.Arcana(id) ?? "";
-        string? name = unregistered ? null : ItemText.Name(ItemText.SectionPersona, id) ?? ModWords.Fill("fus.persona", "Persona {s1}", ("s1", id));
+        var identity = unregistered ? null : PersonaData.IdentityParts(arcana,
+            ItemText.Name(ItemText.SectionPersona, id) ?? ModWords.Fill("fus.persona", "Persona {s1}", ("s1", id)), level);
         // SHIFT turns the list to the ITEMIZATION RESULTS (work + 0x65C2 = 1; 2026-10-21): a registered Persona's row draws the
         // Electric Chair's item for it (the alarm's during an alarm: Hades Harp R for Orpheus), an unregistered one "UNKNOWN".
         byte itemView = 0;
@@ -1004,21 +1005,22 @@ internal unsafe class FusionScreens
         string yen = $"{ModWords.Number(price)} {ScreenWords.Yen}";
         string unknown = ModWords.Get("bat.unknown_name", "Unknown");
         string line = itemView == 1 ? (unregistered ? unknown : $"{item ?? unknown}, {yen}")
-            : unregistered ? ModWords.Fill("fus.not_registered", "{s1}, {s2} {s3}, not registered", ("s1", arcana), ("s2", ScreenWords.Level), ("s3", level)) : $"{name}, {arcana}, {ScreenWords.Level} {level}, {yen}";
+            : identity is null ? ModWords.Fill("fus.not_registered", "{s1}, {s2} {s3}, not registered", ("s1", arcana), ("s2", ScreenWords.Level), ("s3", level))
+            : $"{string.Join(", ", identity)}, {yen}";
         line += $". {ModWords.Of(list.Cursor + 1, list.Count)}.";
         // what the player can spend, after a row with a price (Haru, 2026-10-21: "add at last you have x money")
         string? money = VelvetData.MoneyText();
         if (!unregistered && money != null) line += ModWords.Fill("fus.you_have", " You have {s1}.", ("s1", money));
         // its keys (Q / E the sort, Tab all or registered, N Lock) last, KeyHelp's "fusion.cpd"
         string intro = ModWords.Fill("fus.compendium", "Compendium. {s1}, {s2}. ", ("s1", sortWord), ("s2", listWord)) + (VelvetData.Bubble(root) is { } b ? b + " " : "");
-        // I J K L (Haru, 2026-10-21): the Persona — name, level, price; the player's tag; the completion.
+        // I J K L uses the same Persona fields as the spoken line.
         int cursor = list.Cursor, count = list.Count;
         List<Battle.PanelCursor.Row> Rows()
         {
             var rows = new List<Battle.PanelCursor.Row>
             {
-                unregistered ? VelvetData.Row(arcana, $"{ScreenWords.Level} {level}", ModWords.Get("fus.not_registered_row", "not registered"), $"{ModWords.Of(cursor + 1, count)}")
-                    : VelvetData.Row(name, arcana, $"{ScreenWords.Level} {level}", yen, item != null ? ModWords.Fill("fus.becomes_item", "becomes {s1}", ("s1", item)) : null, $"{ModWords.Of(cursor + 1, count)}"),
+                identity is null ? VelvetData.Row(arcana, $"{ScreenWords.Level} {level}", ModWords.Get("fus.not_registered_row", "not registered"), ModWords.Of(cursor + 1, count))
+                    : VelvetData.Row(identity.Concat(new[] { yen, item != null ? ModWords.Fill("fus.becomes_item", "becomes {s1}", ("s1", item)) : null, ModWords.Of(cursor + 1, count) }).ToArray()),
                 VelvetData.PlayerRow(),
             };
             if (VelvetData.CompendiumRate() is { } rate) rows.Add(VelvetData.Row(ModWords.Fill("fus.completed", "Completed {s1}%", ("s1", rate))));
@@ -1039,7 +1041,7 @@ internal unsafe class FusionScreens
 
     private static List<string?> ResultHead(PersonaData.Entry result, bool group = false)
     {
-        var head = new List<string?> { result.Name, result.Arcana, $"{ScreenWords.Level} {result.Level}" };
+        var head = new List<string?>(PersonaData.IdentityParts(result.Arcana, result.Name, result.Level));
         var status = PersonaData.RegistryStatus(result.Id);
         if (group && status.IsNew) head.Add("NEW!");
         if (!status.Registered) head.Add(ModWords.Get("fus.not_registered_row", "not registered"));

@@ -87,7 +87,7 @@ internal unsafe class PersonaStockFull
 
         bool isNew = map == 0xFFFF;
         if ((isNew ? PersonaData.At(work + NewRecord) : PersonaData.Get(map)) is not { } persona) return null;
-        string line = VelvetData.Persona(persona);
+        string line = PersonaData.Identity(persona);
         if (isNew) line += ", new";
         else if (map == PersonaData.SlotInUse()) line += ", equipped";
         return ($"row|{cursor}|{persona.Id}", $"{line}, {ModWords.Of(cursor + 1, list.Count)}.");
