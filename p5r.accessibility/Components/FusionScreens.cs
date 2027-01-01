@@ -755,7 +755,7 @@ internal unsafe class FusionScreens
     /// work + 0x28 + row × 0x30; each row's block at work + 0xC10 + row × 0x2C0: + 0x20 → its RECIPE (the game's special-fusion
     /// record: + 0 the result id, + 0xC u16 material ids, 0 ends — Flauros ← Berith, Eligor, Orobas), + 0x88 int how many materials
     /// are SUMMONED from the compendium, + 0x8C their price (Berith ¥3,225), + 0x94 their entries. A material is drawn as owned
-    /// (in the stock), with a ¥ (registered: summoned), or greyed (neither); a result NEW = not registered (2026-10-21, slot 15).
+    /// (in the stock), with a ¥ (registered: summoned), or greyed (neither).
     /// </summary>
     private static Said? Advanced(nint root)
     {
@@ -785,8 +785,7 @@ internal unsafe class FusionScreens
                 if (!TryReadRaw(recipe + 0xC + i * 2, &m, 2) || m == 0) break;
                 needs.Add(Material(m, stock, summoned == 1 ? cost : 0));
             }
-        var head = new List<string?> { result.Name, result.Arcana, $"{ScreenWords.Level} {result.Level}" };
-        if (!PersonaData.Registered(result.Id)) head.Add(ModWords.Get("camp.eq.new", "new"));
+        var head = ResultHead(result, group: true);
         if (stock.ContainsKey(result.Id)) head.Add(ModWords.Get("fus.owned", "owned"));
         if (Party.Stats(1) is { } me && result.Level > me.Level) head.Add(ModWords.Get("fus.level_too_high_2", "level too high"));
         string line = string.Join(", ", head.Where(h => h != null)) + $". {ModWords.Of(row + 1, count)}.";
@@ -821,7 +820,7 @@ internal unsafe class FusionScreens
         else
         {
             if (PersonaData.BaseLevel(id) is { } level) parts.Add($"{ScreenWords.Level} {level}");
-            parts.Add(PersonaData.Registered(id)
+            parts.Add(PersonaData.RegistryStatus(id).Registered
                 ? summonCost > 0 ? ModWords.Fill("fus.from_cpd_for", "from the compendium for {s1} {s2}", ("s1", summonCost), ("s2", ScreenWords.Yen)) : ModWords.Get("fus.from_cpd", "from the compendium")
                 : ModWords.Get("fus.you_don_t_have", "you don't have it"));
         }
@@ -837,11 +836,10 @@ internal unsafe class FusionScreens
         if (work == 0 || VelvetData.MouseList(node, 0x18) is not { } list) return null;
         nint row = work + 0x1C + (nint)list.Cursor * 0x278;
         if (PersonaData.At(row) is not { } result) return null;
-        // Haru, 2026-10-21: "the same IJKL thing in Fuse by Result" as Advanced Fusion — the result (new, too high, n of N), then
+        // Haru, 2026-10-21: "the same IJKL thing in Fuse by Result" as Advanced Fusion — the result (registration, level, position), then
         // what it needs and whether it is owned (the two materials are stock-layout entries at + 0x30 / + 0x60).
         var stock = PersonaData.StockLevels();
-        var head = new List<string?> { result.Name, result.Arcana, $"{ScreenWords.Level} {result.Level}" };
-        if (!PersonaData.Registered(result.Id)) head.Add(ModWords.Get("camp.eq.new", "new"));
+        var head = ResultHead(result);
         if (Party.Stats(1) is { } me && result.Level > me.Level) head.Add(ModWords.Get("fus.level_too_high_2", "level too high"));
         var needs = new List<string>();
         foreach (int off in new[] { 0x30, 0x60 })
@@ -879,8 +877,8 @@ internal unsafe class FusionScreens
     /// "Choose who to send."): the stock in slot order, MouseWork slot 0x20. 12 = "Select Persona to Create" ("Choose a Persona
     /// to create."): the OFFERED Persona = stock slot work + 0x1994 (Q / E change it, and the whole list with it); six rows on
     /// slot 0x20, each another player's Persona (0x30 stock-layout entries at work + 0x19A8) and the RESULT with it (work + 0x158
-    /// + row × 0x94: u32 flags — 0x2 on exactly the results above the protagonist's level, 10 rows — then the stock layout); a
-    /// result drawn NEW = not registered (Slime NEW with flags 0). 15 = the preview (<see cref="Preview"/>: 1st / 2nd / Result).
+    /// + row × 0x94: u32 flags — 0x2 on exactly the results above the protagonist's level, 10 rows — then the stock layout).
+    /// 15 = the preview (<see cref="Preview"/>: 1st / 2nd / Result).
     /// The rest (skill inheritance, "Are you certain…", the fusion) is the shared flow; once a day: "This execution's special…"
     /// (2026-10-21, slot 15, online).
     /// </summary>
@@ -910,8 +908,7 @@ internal unsafe class FusionScreens
         if (!TryReadRaw(work + 0x1994, &offered, 4) || PersonaData.Get(offered) is not { } mine) return null;
         if (PersonaData.At(work + 0x158 + (nint)cursor * 0x94 + 4) is not { } result) return null;
         if (PersonaData.At(work + 0x19A8 + (nint)cursor * 0x30) is not { } theirs) return null;
-        var head = new List<string?> { result.Name, result.Arcana, $"{ScreenWords.Level} {result.Level}" };
-        if (!PersonaData.Registered(result.Id)) head.Add(ModWords.Get("camp.eq.new", "new"));
+        var head = ResultHead(result);
         if (PersonaData.StockLevels().ContainsKey(result.Id)) head.Add(ModWords.Get("fus.owned", "owned"));
         if (Party.Stats(1) is { } me && result.Level > me.Level) head.Add(ModWords.Get("fus.level_too_high_2", "level too high"));
         string with = ModWords.Fill("fus.with", "with {s1}", ("s1", VelvetData.Persona(theirs))), offering = ModWords.Fill("fus.offering", "Offering {s1}", ("s1", VelvetData.Persona(mine)));
@@ -1038,5 +1035,14 @@ internal unsafe class FusionScreens
         }
         _cpdNewsKey = key;
         return new Said(key, intro, line, Rows, "cpd");
+    }
+
+    private static List<string?> ResultHead(PersonaData.Entry result, bool group = false)
+    {
+        var head = new List<string?> { result.Name, result.Arcana, $"{ScreenWords.Level} {result.Level}" };
+        var status = PersonaData.RegistryStatus(result.Id);
+        if (group && status.IsNew) head.Add("NEW!");
+        if (!status.Registered) head.Add(ModWords.Get("fus.not_registered_row", "not registered"));
+        return head;
     }
 }

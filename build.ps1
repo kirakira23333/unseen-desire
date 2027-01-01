@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-编译本地 Mod 并合入官方 DLL。游戏退出后用 -Install 单独安装上次的成品。
+编译本地 Mod，合入官方 DLL 并打包词表。游戏退出后用 -Install 单独安装上次的成品。
 .EXAMPLE
 .\build.ps1
 .\build.ps1 -Install
@@ -16,12 +16,12 @@ $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot 'p5r.accessibility'
 $config = Get-Content -LiteralPath "$project\ModConfig.json" -Raw | ConvertFrom-Json
 $dll = $config.ModDll
-$output = Join-Path $PSScriptRoot "release\本地成品\$dll"
+$output = Join-Path $PSScriptRoot 'release\本地成品'
 
 if ($Install) {
     if (Get-Process -Name P5R -ErrorAction SilentlyContinue) { throw '请先保存并退出 P5R。' }
-    $destination = Join-Path $Mods "$($config.ModId)\$dll"
-    Copy-Item -LiteralPath $output -Destination $destination -Force
+    $destination = Join-Path $Mods $config.ModId
+    Copy-Item -LiteralPath "$output\$dll", "$output\mod_words.txt" -Destination $destination -Force
     Write-Host "已安装 $destination"
     return
 }
@@ -44,6 +44,7 @@ if ($LASTEXITCODE) { throw 'Mod 编译失败。' }
 dotnet run --project $tool -c Release -p:NuGetAudit=false -- $official "$stage\$dll" "$stage\merged.dll" $Mods @files
 if ($LASTEXITCODE) { throw '合并或检查 DLL 失败。' }
 
-[void][IO.Directory]::CreateDirectory((Split-Path $output))
-Move-Item -LiteralPath "$stage\merged.dll" -Destination $output -Force
+[void][IO.Directory]::CreateDirectory($output)
+Copy-Item -LiteralPath "$stage\mod_words.txt" -Destination $output -Force
+Move-Item -LiteralPath "$stage\merged.dll" -Destination "$output\$dll" -Force
 Write-Host "编译完成 $output"

@@ -7,8 +7,8 @@ mod.of	DE	da852201	{i} von {n}
 mod.of	ES	da852201	{i} de {n}
 mod.of	JP	da852201	{n}件中{i}件目
 mod.of	KR	da852201	{n}개 중 {i}번째
-mod.of	SC	da852201	第{i}个，共{n}个
-mod.of	TC	da852201	第{i}個，共{n}個
+mod.of	SC	da852201	{i}/{n}
+mod.of	TC	da852201	{i}/{n}
 compass16.0	FR	daef9304	nord
 compass16.1	FR	e8e818d4	nord-nord-est
 compass16.2	FR	908684f9	nord-est
@@ -16791,8 +16791,8 @@ fus.not_registered_row	DE	733dc7b6	nicht registriert
 fus.not_registered_row	ES	733dc7b6	no registrada
 fus.not_registered_row	JP	733dc7b6	未登録
 fus.not_registered_row	KR	733dc7b6	미등록
-fus.not_registered_row	SC	733dc7b6	未登记
-fus.not_registered_row	TC	733dc7b6	未登記
+fus.not_registered_row	SC	733dc7b6	未登录
+fus.not_registered_row	TC	733dc7b6	未登錄
 jose.row_have	FR	dfb6f54e	{s1}, {s2}, vous en avez {s3}, {s4}.
 jose.row_have	IT	dfb6f54e	{s1}, {s2}, ne hai {s3}, {s4}.
 jose.row_have	DE	dfb6f54e	{s1}, {s2}, du hast {s3}, {s4}.

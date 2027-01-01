@@ -37,12 +37,13 @@ internal static unsafe class PersonaData
 
     private const int Registry = 0x2855E40;                 // + id * 0x30: bit 0 = registered in the compendium
 
-    /// <summary>Registered in the compendium (the registry byte's bit 0 — what CMB_GET_PBOOK_REGIST_RATE counts; a fusion
-    /// result drawn NEW is one not registered: all 8 of Advanced Fusion's rows on slot 15, 2026-10-21).</summary>
-    internal static bool Registered(int personaId)
+    // Group Guillotine draws NEW! (sprite 57) when bit 11 is clear, independently of registration.
+    internal static (bool Registered, bool IsNew) RegistryStatus(int personaId)
     {
-        byte reg = 0;
-        return personaId is > 0 and < 0x1D0 && TryReadRaw(BaseAddress + Registry + (nint)personaId * 0x30, &reg, 1) && (reg & 1) != 0;
+        ushort flags = 0;
+        if (personaId is <= 0 or >= 0x1D0 || !TryReadRaw(BaseAddress + Registry + (nint)personaId * StockSize, &flags, 2))
+            return default;
+        return ((flags & 1) != 0, (flags & 0x800) == 0);
     }
 
     /// <summary>The Persona's base level (PERSONA.TBL + 3) — what a fusion's material list draws for one not owned.</summary>
