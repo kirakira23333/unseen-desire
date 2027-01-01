@@ -70,7 +70,7 @@ public sealed class PackageSync
         var keep = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in release.Files)
         {
-            string dest = Destination(modsDir, f.Path) ?? throw new InvalidDataException($"The release names a file outside the Mods folder: {f.Path}");
+            string dest = Destination(modsDir, f.Path) ?? throw new InvalidDataException($"发行版中的文件路径超出了 Mods 目录。{f.Path}");
             string folder = FolderOf(f.Path);
             if (!folder.Equals(Product.ModId, StringComparison.OrdinalIgnoreCase))
             {
@@ -98,17 +98,17 @@ public sealed class PackageSync
             foreach (var (file, dest) in todo)
             {
                 ct.ThrowIfCancellationRequested();
-                var entry = zip.GetEntry(file.Path) ?? throw new InvalidDataException($"Missing file in the release: {file.Path}");
+                var entry = zip.GetEntry(file.Path) ?? throw new InvalidDataException($"发行版中缺少文件 {file.Path}。");
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                 string tmp = dest + ".download";
                 try
                 {
                     entry.ExtractToFile(tmp, overwrite: true);
-                    if (Manifest.Sha256Of(tmp) != file.Sha256) throw new InvalidDataException($"{file.Path} arrived damaged. Run the installer again.");
+                    if (Manifest.Sha256Of(tmp) != file.Sha256) throw new InvalidDataException($"下载的文件 {file.Path} 已损坏，请重新运行安装器。");
                     File.Move(tmp, dest, true);
                 }
                 finally { File.Delete(tmp); }
-                _ui.Progress("Installing the mod's files", ++done * 100 / todo.Count);
+                _ui.Progress("正在安装 Mod 文件", ++done * 100 / todo.Count);
             }
         }
         int removed = RemoveStale(release, modsDir);

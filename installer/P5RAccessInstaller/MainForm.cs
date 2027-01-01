@@ -18,25 +18,25 @@ public class MainForm : Form, IUserInteraction
     bool _busy;
 
     readonly TableLayoutPanel _root = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7 };
-    readonly Label _summary = new() { AutoSize = true, AccessibleName = "Status summary" };
-    readonly GroupBox _versionBox = new() { Text = "Which version", AccessibleName = "Which version", AutoSize = true, Dock = DockStyle.Top, Visible = false };
+    readonly Label _summary = new() { AutoSize = true, AccessibleName = "安装状态" };
+    readonly GroupBox _versionBox = new() { Text = "选择版本", AccessibleName = "选择版本", AutoSize = true, Dock = DockStyle.Top, Visible = false };
     readonly RadioButton _stable = new() { AutoSize = true, Checked = true };
     readonly RadioButton _testing = new() { AutoSize = true };
-    readonly GroupBox _wayBox = new() { Text = "How to install", AccessibleName = "How to install", AutoSize = true, Dock = DockStyle.Top };
-    readonly RadioButton _with = new() { Text = "With Reloaded II (recommended if you want to use more mods with the game)", AutoSize = true, Checked = true };
-    readonly RadioButton _without = new() { Text = "Without Reloaded II (it is kept hidden inside the mod's folder in the game's folder)", AutoSize = true };
-    readonly Label _folderLabel = new() { Text = "Folder for Reloaded II:", AutoSize = true };
-    readonly TextBox _folder = new() { AccessibleName = "Folder for Reloaded II", Width = 520 };
-    readonly Button _browse = new() { Text = "Browse...", AccessibleName = "Browse for the folder", AutoSize = true };
-    readonly GroupBox _optionsBox = new() { Text = "Options", AccessibleName = "Options", AutoSize = true, Dock = DockStyle.Top };
-    readonly CheckBox _steamStart = new() { Text = "Start the mod when you start the game from Steam (recommended)", AutoSize = true };
-    readonly CheckBox _hideConsole = new() { Text = "Hide Reloaded II's console window (for every game you use with Reloaded II)", AutoSize = true };
-    readonly CheckBox _shortcuts = new() { Text = "Make a shortcut on the Desktop and in the Start menu", AutoSize = true };
-    readonly Button _install = new() { Text = "Install", AccessibleName = "Install", AutoSize = true, Enabled = false };
-    readonly Button _update = new() { Text = "Update", AccessibleName = "Update", AutoSize = true, Visible = false };
-    readonly Button _reinstall = new() { Text = "Reinstall", AccessibleName = "Reinstall", AutoSize = true, Visible = false };
-    readonly ListBox _log = new() { AccessibleName = "Progress log", Dock = DockStyle.Fill, HorizontalScrollbar = true };
-    readonly Label _live = new() { AutoSize = true, AccessibleRole = AccessibleRole.StatusBar, AccessibleName = "Latest message", Dock = DockStyle.Fill };
+    readonly GroupBox _wayBox = new() { Text = "安装方式", AccessibleName = "安装方式", AutoSize = true, Dock = DockStyle.Top };
+    readonly RadioButton _with = new() { Text = "单独安装 Reloaded II（推荐，方便管理其他 Mod）", AutoSize = true, Checked = true };
+    readonly RadioButton _without = new() { Text = "将 Reloaded II 安装到游戏目录下的 Mod 文件夹中（隐藏运行）", AutoSize = true };
+    readonly Label _folderLabel = new() { Text = "Reloaded II 安装目录", AutoSize = true };
+    readonly TextBox _folder = new() { AccessibleName = "Reloaded II 安装目录", Width = 520 };
+    readonly Button _browse = new() { Text = "浏览…", AccessibleName = "浏览文件夹", AutoSize = true };
+    readonly GroupBox _optionsBox = new() { Text = "安装选项", AccessibleName = "安装选项", AutoSize = true, Dock = DockStyle.Top };
+    readonly CheckBox _steamStart = new() { Text = "从 Steam 启动游戏时自动加载 Mod（推荐）", AutoSize = true };
+    readonly CheckBox _hideConsole = new() { Text = "隐藏 Reloaded II 控制台窗口（影响所有使用 Reloaded II 的游戏）", AutoSize = true };
+    readonly CheckBox _shortcuts = new() { Text = "在桌面和开始菜单创建快捷方式", AutoSize = true };
+    readonly Button _install = new() { Text = "安装", AccessibleName = "安装", AutoSize = true, Enabled = false };
+    readonly Button _update = new() { Text = "更新", AccessibleName = "更新", AutoSize = true, Visible = false };
+    readonly Button _reinstall = new() { Text = "重新安装", AccessibleName = "重新安装", AutoSize = true, Visible = false };
+    readonly ListBox _log = new() { AccessibleName = "安装日志", Dock = DockStyle.Fill, HorizontalScrollbar = true };
+    readonly Label _live = new() { AutoSize = true, AccessibleRole = AccessibleRole.StatusBar, AccessibleName = "最新消息", Dock = DockStyle.Fill };
     string _lastWhat = ""; int _lastPct = -100;
     bool _folderTyped;
     bool _versionTouched, _settingVersion;
@@ -44,7 +44,8 @@ public class MainForm : Form, IUserInteraction
     public MainForm(Options opt)
     {
         _engine = new InstallEngine(this, opt);
-        Text = $"{Product.Name} Installer{(opt.Test ? " (test)" : "")}"; Width = 820; Height = 600; StartPosition = FormStartPosition.CenterScreen;
+        Text = $"{Product.Name} 中文安装器 · kirakira23333{(opt.Test ? "（测试模式）" : "")}";
+        Width = 820; Height = 600; StartPosition = FormStartPosition.CenterScreen;
 
         var way = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
         way.Controls.Add(_with); way.Controls.Add(_without);
@@ -89,8 +90,8 @@ public class MainForm : Form, IUserInteraction
         _stable.CheckedChanged += (_, _) => { if (!_settingVersion) { _versionTouched = true; ShowButtons(); } };
         _browse.Click += (_, _) =>
         {
-            using var d = new FolderBrowserDialog { Description = "Choose the folder for Reloaded II", UseDescriptionForTitle = true, SelectedPath = _folder.Text };
-            if (d.ShowDialog(this) == DialogResult.OK) { _folder.Text = d.SelectedPath; _folderTyped = true; Log($"Folder for Reloaded II: {d.SelectedPath}"); }
+            using var d = new FolderBrowserDialog { Description = "选择 Reloaded II 的安装目录", UseDescriptionForTitle = true, SelectedPath = _folder.Text };
+            if (d.ShowDialog(this) == DialogResult.OK) { _folder.Text = d.SelectedPath; _folderTyped = true; Log($"已选择 Reloaded II 安装目录 {d.SelectedPath}"); }
         };
         _install.Click += async (_, _) => await RunInstall(InstallKind.Install);
         _update.Click += async (_, _) => await RunInstall(InstallKind.Update);
@@ -99,12 +100,12 @@ public class MainForm : Form, IUserInteraction
         {
             if (!_busy) return;
             e.Cancel = true;
-            MessageBox.Show(this, "An installation is in progress. Closing now would leave the mod half-installed. Please wait for it to finish.", "Installation in progress", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, "安装尚未完成。现在关闭会导致 Mod 安装不完整，请等待安装完成。", "正在安装", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         };
         Shown += async (_, _) =>
         {
             try { await RefreshState(); }
-            catch (Exception ex) { Log("Could not check your computer: " + ex.Message); }
+            catch (Exception ex) { Log("检查运行环境失败。" + ex.Message); }
             if (IsDisposed || !IsHandleCreated) return;
             // the TOP of the window first (Haru, 2026-12-06: "take me to the top"): the version while a Testing one is up, else how to install
             // (a new install), else the options - the player reads down to the buttons
@@ -121,13 +122,13 @@ public class MainForm : Form, IUserInteraction
 
     async Task RefreshState()
     {
-        Log("Checking your computer...");
+        Log("正在检查游戏、运行环境和最新版本…");
         _state = await _engine.RefreshAsync(CancellationToken.None);
         if (IsDisposed || !IsHandleCreated) return;
-        string reloaded = _state.Reloaded?.RootDir ?? "not on this PC";
-        string versions = _state.Testing != null ? $"Stable: {_state.Latest!.Version}.   Testing: {_state.Testing.Version}." : $"Newest: {_state.Latest?.Version ?? "unknown"}.";
-        _summary.Text = $"Game: {_state.GameExe ?? "not found"}.   Reloaded II: {reloaded}.   Installed: {_state.InstalledVersion ?? "nothing yet"}.   {versions}";
-        _summary.AccessibleName = "Status summary: " + _summary.Text;
+        string reloaded = _state.Reloaded?.RootDir ?? "未安装";
+        string versions = _state.Testing != null ? $"稳定版 {_state.Latest!.Version}，测试版 {_state.Testing.Version}。" : $"最新版本 {_state.Latest?.Version ?? "未知"}。";
+        _summary.Text = $"游戏路径 {_state.GameExe ?? "未找到"}。Reloaded II {reloaded}。当前版本 {_state.InstalledVersion ?? "未安装"}。{versions}";
+        _summary.AccessibleName = "安装状态。" + _summary.Text;
         _wayBox.Visible = _state.Reloaded == null;   // a Reloaded already there: the mod goes into it
         if (!_folderTyped) _folder.Text = InstallEngine.DefaultFolder(Mode, _state.GameExe);
         _versionBox.Visible = _state.Testing != null;
@@ -137,8 +138,8 @@ public class MainForm : Form, IUserInteraction
         _settingVersion = true;
         if (_state.Testing != null)
         {
-            _stable.Text = _stable.AccessibleName = $"Stable {_state.Latest!.Version} (recommended: it has been played the longest)";
-            _testing.Text = _testing.AccessibleName = $"Testing {_state.Testing.Version} (the newest fixes and features, and it may have new bugs; you can come back to Stable here)";
+            _stable.Text = _stable.AccessibleName = $"稳定版 {_state.Latest!.Version}（推荐）";
+            _testing.Text = _testing.AccessibleName = $"测试版 {_state.Testing.Version}（包含最新修复和功能，遇到问题可切回稳定版）";
         }
         // a player already on Testing finds it chosen; everyone else finds Stable
         bool onTesting = _state.Testing != null && Manifest.ParseVersion(_state.InstalledVersion ?? "0") > Manifest.ParseVersion(_state.Latest!.Version);
@@ -147,8 +148,8 @@ public class MainForm : Form, IUserInteraction
         _settingVersion = false;
         ShowButtons();
         Log(_summary.Text);
-        if (_state.Reloaded != null) Log($"Reloaded II is already on this PC ({_state.Reloaded.RootDir}): the mod is added to it.");
-        if (_state.Problem != null) Error("The mod's files cannot be reached", _state.Problem);
+        if (_state.Reloaded != null) Log($"已在 {_state.Reloaded.RootDir} 找到 Reloaded II，Mod 将安装到该目录。");
+        if (_state.Problem != null) Error("无法获取 Mod 文件", _state.Problem);
     }
 
     /// <summary>The buttons say what they would do with the version chosen.</summary>
@@ -159,22 +160,22 @@ public class MainForm : Form, IUserInteraction
         _install.Visible = !installed;
         _update.Visible = _reinstall.Visible = installed;
         _install.Enabled = _update.Enabled = _reinstall.Enabled = !_busy && latest != null;
-        _install.Text = latest == null ? "Install (the mod's files cannot be reached)" : $"Install {Product.Name} {latest.Version}";
+        _install.Text = latest == null ? "安装（无法获取 Mod 文件）" : $"安装 {Product.Name} {latest.Version}";
         var have = Manifest.ParseVersion(_state.InstalledVersion ?? "0");
-        _update.Text = latest == null ? "Update (the mod's files cannot be reached)"
-            : have < Manifest.ParseVersion(latest.Version) ? $"Update to {latest.Version}"
-            : have > Manifest.ParseVersion(latest.Version) ? $"Go back to {latest.Version}"
-            : $"Check for updates (you have {latest.Version}, only damaged or missing files are replaced)";
-        _reinstall.Text = latest == null ? "Reinstall (the mod's files cannot be reached)" : $"Reinstall {latest.Version} (every file downloaded again, the game data extracted again)";
+        _update.Text = latest == null ? "更新（无法获取 Mod 文件）"
+            : have < Manifest.ParseVersion(latest.Version) ? $"更新到 {latest.Version}"
+            : have > Manifest.ParseVersion(latest.Version) ? $"回退到 {latest.Version}"
+            : $"检查更新（当前版本 {latest.Version}，仅替换损坏或缺失的文件）";
+        _reinstall.Text = latest == null ? "重新安装（无法获取 Mod 文件）" : $"重新安装 {latest.Version}（重新下载并提取游戏数据）";
         foreach (var b in new[] { _install, _update, _reinstall }) b.AccessibleName = b.Text;
     }
 
     async Task RunInstall(InstallKind kind)
     {
-        if (_busy) { Log("An installation is already running, please wait."); return; }
+        if (_busy) { Log("正在安装，请稍候。"); return; }
         string folder = _folder.Text.Trim();
         // the same check the install makes (InstallEngine.FolderProblem), said before anything starts
-        if (_state.Reloaded == null && InstallEngine.FolderProblem(folder, Path.GetDirectoryName(_state.GameExe ?? "")) is { } problem) { Error("Choose another folder", problem); return; }
+        if (_state.Reloaded == null && InstallEngine.FolderProblem(folder, Path.GetDirectoryName(_state.GameExe ?? "")) is { } problem) { Error("请选择其他文件夹", problem); return; }
         _busy = true;
         _install.Enabled = _update.Enabled = _reinstall.Enabled = false;
         try
@@ -184,8 +185,8 @@ public class MainForm : Form, IUserInteraction
             bool back = kind == InstallKind.Update && chosen != null && Manifest.ParseVersion(_state.InstalledVersion ?? "0") > Manifest.ParseVersion(chosen.Version);
             var options = new InstallOptions(_steamStart.Checked, _hideConsole.Checked, _shortcuts.Checked);
             var ok = await Task.Run(() => _engine.InstallAsync(_state, mode, folder, CancellationToken.None, kind, chosen, options));
-            string done = back ? $"You are back on {chosen!.Version}." : kind == InstallKind.Update ? "Update complete." : kind == InstallKind.Reinstall ? "Reinstall complete." : "Installation complete.";
-            if (ok) MessageBox.Show(this, $"{done} {_engine.HowToPlay} Run this installer again to update or to change the version.", "Done", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            string done = back ? $"已回退到 {chosen!.Version}。" : kind == InstallKind.Update ? "更新完成。" : kind == InstallKind.Reinstall ? "重新安装完成。" : "安装完成。";
+            if (ok) MessageBox.Show(this, $"{done}{_engine.HowToPlay}以后需要更新或切换版本时，请再次运行本安装器。", "完成", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         finally
         {
@@ -203,7 +204,7 @@ public class MainForm : Form, IUserInteraction
         _log.Items.Add(line); _log.TopIndex = _log.Items.Count - 1;
         if (!_log.Focused) _log.SelectedIndex = _log.Items.Count - 1;
         _live.Text = line;
-        _live.AccessibleName = "Latest message: " + line;
+        _live.AccessibleName = "最新消息。" + line;
         _live.AccessibilityObject.RaiseAutomationNotification(AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.All, line);
     });
 
@@ -212,7 +213,7 @@ public class MainForm : Form, IUserInteraction
         if (what != _lastWhat) { _lastWhat = what; _lastPct = -100; }
         if (percent < _lastPct + 20 && percent != 100) return;
         _lastPct = percent;
-        Log($"{what}: {percent}%");
+        Log($"{what}，{percent}%");
     }
 
     public bool AskYesNo(string title, string q) => OnUi(() =>
@@ -223,7 +224,7 @@ public class MainForm : Form, IUserInteraction
 
     public void Error(string title, string m) => OnUi(() =>
     {
-        Log("Problem: " + title); Log(m);
+        Log("错误。" + title); Log(m);
         MessageBox.Show(this, m, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
     });
 

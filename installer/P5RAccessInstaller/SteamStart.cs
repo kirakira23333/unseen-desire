@@ -48,7 +48,7 @@ public static class SteamStart
     public static bool Enable(string gameExe, string bootstrapper, string loader, IUserInteraction ui)
     {
         string gameDir = Path.GetDirectoryName(gameExe)!;
-        if (!File.Exists(bootstrapper)) { ui.Log($"Steam start was not set up: Reloaded II's bootstrapper is missing ({bootstrapper})."); return false; }
+        if (!File.Exists(bootstrapper)) { ui.Log($"无法启用 Steam 自动加载，缺少 Reloaded II 引导程序 {bootstrapper}。"); return false; }
         // other plugins: their loader loads ours too. Our own bootstrapper is not "another plugin" (review 28: counted, it skipped the loader's
         // checks, and an old winmm.dll of ours stayed)
         string? plugins = PluginFolder(gameDir, exceptOurs: true);
@@ -56,18 +56,18 @@ public static class SteamStart
         {
             var imports = PeImports.Of(gameExe);
             string? name = ProxyNames.Except(AvoidNames).FirstOrDefault(n => imports.Contains(n, StringComparer.OrdinalIgnoreCase));
-            if (name == null) { ui.Log("Steam start was not set up: the game imports none of the DLLs the loader can stand in for."); return false; }
+            if (name == null) { ui.Log("游戏没有使用加载器支持的 DLL，无法启用 Steam 自动加载。"); return false; }
             string proxy = Path.Combine(gameDir, name);
             if (File.Exists(proxy) && !IsAsiLoader(proxy))
             {
-                ui.Log($"Steam start was not set up: the game's folder already has {name} from another program, and it is left as it is.");
+                ui.Log($"游戏目录已存在其他程序的 {name}，已保留该文件，未启用 Steam 自动加载。");
                 return false;
             }
             if (!File.Exists(proxy))
             {
-                if (!File.Exists(loader)) { ui.Log($"Steam start was not set up: the loader is missing from the mod's folder ({loader})."); return false; }
+                if (!File.Exists(loader)) { ui.Log($"Mod 目录缺少加载器 {loader}，无法启用 Steam 自动加载。"); return false; }
                 File.Copy(loader, proxy);
-                ui.Log($"Steam start: the Ultimate ASI Loader put in the game's folder as {name}.");
+                ui.Log($"已将 Ultimate ASI Loader 安装到游戏目录，文件名为 {name}。");
             }
             // our loader under another name (an earlier build put it in as winmm.dll) goes: one loader, under the name chosen
             if (File.Exists(loader))
@@ -76,7 +76,7 @@ public static class SteamStart
                 foreach (var other in ProxyNames.Where(n => !n.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 {
                     string p = Path.Combine(gameDir, other);
-                    if (File.Exists(p) && Sha256(p) == ours) { File.Delete(p); ui.Log($"Steam start: our loader's old copy {other} removed."); }
+                    if (File.Exists(p) && Sha256(p) == ours) { File.Delete(p); ui.Log($"已移除旧版加载器 {other}。"); }
                 }
             }
             plugins = gameDir;
@@ -89,7 +89,7 @@ public static class SteamStart
             string other = Path.Combine(gameDir, d, AsiName);
             if (File.Exists(other) && !string.Equals(Path.GetFullPath(other), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) File.Delete(other);
         }
-        ui.Log($"Steam start: Reloaded II's bootstrapper put in {plugins}. Starting the game from Steam now starts the mod too.");
+        ui.Log($"已将 Reloaded II 引导程序安装到 {plugins}。从 Steam 启动游戏时将自动加载 Mod。");
         return true;
     }
 
@@ -123,7 +123,7 @@ public static class SteamStart
                 if (File.Exists(proxy) && Sha256(proxy) == ours) { File.Delete(proxy); any = true; }
             }
         }
-        if (any) ui.Log("Steam start taken out: the game starts without the mod from Steam; the mod starts from Reloaded II.");
+        if (any) ui.Log("已关闭 Steam 自动加载。要使用 Mod，请从 Reloaded II 启动游戏。");
     }
 
     /// <summary>An Ultimate ASI Loader of any version (its own version info), which loads the bootstrapper as well as ours does.</summary>

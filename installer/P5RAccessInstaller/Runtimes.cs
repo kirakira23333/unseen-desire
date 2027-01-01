@@ -39,14 +39,14 @@ public static class Runtimes
     public static async Task EnsureAsync(HttpClient http, IUserInteraction ui, CancellationToken ct)
     {
         if (!HasDesktopRuntime9())
-            await InstallAsync(http, ui, DesktopRuntimeUrl, "Microsoft .NET 9 Desktop Runtime", "about 60 MB", ct);
+            await InstallAsync(http, ui, DesktopRuntimeUrl, "Microsoft .NET 9 桌面运行库", "约 60 MB", ct);
         if (!HasVcRuntime())
-            await InstallAsync(http, ui, VcRuntimeUrl, "Microsoft Visual C++ Runtime", "about 25 MB", ct);
+            await InstallAsync(http, ui, VcRuntimeUrl, "Microsoft Visual C++ 运行库", "约 25 MB", ct);
     }
 
     static async Task InstallAsync(HttpClient http, IUserInteraction ui, string url, string name, string size, CancellationToken ct)
     {
-        ui.Log($"{name} is missing: downloading it from Microsoft ({size}). Windows will ask for permission to install it.");
+        ui.Log($"未检测到 {name}，正在从微软下载（{size}）。Windows 将请求安装权限。");
         string dir = Path.Combine(Path.GetTempPath(), "UnseenDesire-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         string exe = Path.Combine(dir, Path.GetFileName(new Uri(url).AbsolutePath));
@@ -58,13 +58,13 @@ public static class Runtimes
                 await using var o = File.Create(exe);
                 await r.Content.CopyToAsync(o, ct);
             }
-            if (!SignedByMicrosoft(exe)) throw new InvalidOperationException($"{name}'s download is not signed by Microsoft, so it was not run.");
+            if (!SignedByMicrosoft(exe)) throw new InvalidOperationException($"无法确认 {name} 的微软数字签名，已停止运行该安装程序。");
             using var p = Process.Start(new ProcessStartInfo(exe, "/install /quiet /norestart") { UseShellExecute = true, Verb = "runas" })
-                          ?? throw new InvalidOperationException($"{name}'s installer did not start.");
+                          ?? throw new InvalidOperationException($"无法启动 {name} 安装程序。");
             await p.WaitForExitAsync(ct);
             // 0 = done, 3010 = done (a restart later), 1638 = a newer one is already there
-            if (p.ExitCode is not (0 or 3010 or 1638)) throw new InvalidOperationException($"{name} did not install (code {p.ExitCode}).");
-            ui.Log($"{name} installed.");
+            if (p.ExitCode is not (0 or 3010 or 1638)) throw new InvalidOperationException($"{name} 安装失败，错误代码 {p.ExitCode}。");
+            ui.Log($"已安装 {name}。");
         }
         finally
         {

@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Unseen Desire Installer</AssemblyName>
     <RootNamespace>P5RAccessInstaller</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
@@ -16,16 +16,17 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- Not trimmed: the shortcuts go through late-bound COM (WScript.Shell), which a trimmer cannot see (P4G's installer). -->
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>zh-Hans;zh-CN</SatelliteResourceLanguages>
     <DebugType>none</DebugType>
     <!-- no build paths of the developer's PC inside the exe -->
     <Deterministic>true</Deterministic>
     <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
-    <Product>Unseen Desire Installer</Product>
-    <AssemblyTitle>Unseen Desire Installer</AssemblyTitle>
-    <Company>Haru</Company>
-    <Copyright>Copyright © Haru</Copyright>
-    <Description>Installs and updates Unseen Desire, the screen-reader mod for Persona 5 Royal.</Description>
+    <Product>Unseen Desire 中文安装器</Product>
+    <AssemblyTitle>Unseen Desire 中文安装器</AssemblyTitle>
+    <Authors>kirakira23333</Authors>
+    <Company>kirakira23333</Company>
+    <Copyright>原作者 © Haru，中文版 © kirakira23333</Copyright>
+    <Description>安装和更新《女神异闻录 5 皇家版》的无障碍 Mod Unseen Desire。</Description>
   </PropertyGroup>
   <ItemGroup>
     <!-- the CPK reader of Reloaded's CriFs (Sewer56), the same build the game's mods load: the game data is extracted from the

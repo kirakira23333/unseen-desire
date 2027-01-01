@@ -103,19 +103,21 @@ public static class GameDataFiles
     public static int Extract(string modDir, string gameDir, Action<string>? log, Action<string, int>? progress, CancellationToken ct)
     {
         string own = Path.Combine(modDir, Folder), tmp = own + ".tmp";
-        if (IsLink(own)) throw new InvalidOperationException($"{own} is a link to another folder: it is left as it is.");
+        bool zh = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
+        if (IsLink(own)) throw new InvalidOperationException(zh ? $"{own} 是指向其他文件夹的链接，已保留原状。" : $"{own} is a link to another folder: it is left as it is.");
         string[] languages = LanguageCpksIn(gameDir);
-        if (!File.Exists(Path.Combine(gameDir, "CPK", "BASE.CPK")))
-            throw new FileNotFoundException($"The game's BASE.CPK was not found in {Path.Combine(gameDir, "CPK")}. Check the game's files in Steam.");
+        string cpkDir = Path.Combine(gameDir, "CPK");
+        if (!File.Exists(Path.Combine(cpkDir, "BASE.CPK")))
+            throw new FileNotFoundException(zh ? $"在 {cpkDir} 中找不到 BASE.CPK，请在 Steam 中验证游戏文件完整性。" : $"The game's BASE.CPK was not found in {cpkDir}. Check the game's files in Steam.");
         if (languages.Length == 0)
-            throw new FileNotFoundException($"No language file of the game (EN.CPK, FR.CPK, JP.CPK ...) was found in {Path.Combine(gameDir, "CPK")}. Check the game's files in Steam.");
+            throw new FileNotFoundException(zh ? $"在 {cpkDir} 中找不到游戏语言文件，请在 Steam 中验证游戏文件完整性。" : $"No language file of the game (EN.CPK, FR.CPK, JP.CPK ...) was found in {cpkDir}. Check the game's files in Steam.");
         if (Directory.Exists(tmp)) Directory.Delete(tmp, recursive: true);   // an extraction cut short before
         var decrypt = CriFsLib.Instance.GetKnownDecryptionFunction(KnownDecryptionFunction.P5R);
         int written = 0;
         foreach (var cpk in new[] { "BASE" }.Concat(languages))
         {
-            string path = Path.Combine(gameDir, "CPK", cpk + ".CPK");
-            log?.Invoke($"Reading the game's {cpk}.CPK ...");   // lang: id (the log; the installer's window is English)
+            string path = Path.Combine(cpkDir, cpk + ".CPK");
+            log?.Invoke(zh ? $"正在读取游戏文件 {cpk}.CPK…" : $"Reading the game's {cpk}.CPK ...");
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             CpkFile[] files = CpkHelper.GetFilesFromStream(fs);
             var wanted = files.Where(f => Wanted(cpk, f.Directory ?? "", f.FileName ?? "")).ToArray();
@@ -130,7 +132,7 @@ public static class GameDataFiles
                 using (var rental = CpkHelper.ExtractFile(in local, fs, decrypt))
                     File.WriteAllBytes(dest, rental.Span.ToArray());
                 written++;
-                progress?.Invoke($"Extracting the game data from {cpk}.CPK", (i + 1) * 100 / Math.Max(1, wanted.Length));   // lang: id (the log; the installer's window is English)
+                progress?.Invoke(zh ? $"正在从 {cpk}.CPK 提取游戏数据" : $"Extracting the game data from {cpk}.CPK", (i + 1) * 100 / Math.Max(1, wanted.Length));
             }
         }
         File.WriteAllText(Path.Combine(tmp, StampFile), JsonSerializer.Serialize(new { stamp = StampOf(gameDir), files = written }));

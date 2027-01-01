@@ -8,19 +8,14 @@ import urllib.request
 import zipfile
 
 import build_release as br
+import installer_only
 
 
 def build(upstream, notes):
     output = Path(br.OUT)
     built = output / "本地成品"
     version = json.loads((built / "ModConfig.json").read_text("utf-8-sig"))["ModVersion"]
-    dest = output / "github" / f"v{version}"
-    dest.mkdir(parents=True, exist_ok=True)
-    project = Path(br.REPO) / "installer" / "P5RAccessInstaller"
-    pub = output / "github-installer"
-    br.sh(br.DOTNET, "publish", str(project / "P5RAccessInstaller.csproj"), "-c", "Release",
-          "-o", str(pub), "--nologo", "-v", "minimal", "-p:NuGetAudit=false")
-    shutil.copyfile(pub / "Unseen Desire Installer.exe", dest / "Unseen-Desire-Installer.exe")
+    dest = installer_only.publish()
 
     url = f"https://api.github.com/repos/Reloaded-Project/Reloaded-II/releases/tags/{br.RELOADED_VERSION}"
     with urllib.request.urlopen(url, timeout=30) as response:

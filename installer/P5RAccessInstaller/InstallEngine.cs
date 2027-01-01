@@ -60,12 +60,12 @@ public sealed class InstallEngine
     /// itself, a network path or a partial path (review, 2026-10-29: Reloaded's zip is unpacked with overwrite into it).</summary>
     public static string? FolderProblem(string folder, string? gameDir)
     {
-        if (string.IsNullOrWhiteSpace(folder) || !Path.IsPathFullyQualified(folder)) return "Type a full folder path, like D:\\Reloaded-II.";
-        if (folder.StartsWith(@"\\", StringComparison.Ordinal)) return "Choose a folder on a drive of this PC, not a network folder.";
+        if (string.IsNullOrWhiteSpace(folder) || !Path.IsPathFullyQualified(folder)) return "请输入完整的文件夹路径，例如 D:\\Reloaded-II。";
+        if (folder.StartsWith(@"\\", StringComparison.Ordinal)) return "请选择本机硬盘上的文件夹，不能使用网络文件夹。";
         string full = Path.GetFullPath(folder).TrimEnd('\\');
-        if (full.Length <= 2 || string.Equals(full + "\\", Path.GetPathRoot(full), StringComparison.OrdinalIgnoreCase)) return "Choose a folder, not a whole drive.";
+        if (full.Length <= 2 || string.Equals(full + "\\", Path.GetPathRoot(full), StringComparison.OrdinalIgnoreCase)) return "请选择一个文件夹，不能直接安装到盘符根目录。";
         if (gameDir != null && string.Equals(full, Path.GetFullPath(gameDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-            return "Choose a folder of its own, not the game's folder itself.";
+            return "请为 Reloaded II 选择单独的文件夹，不能直接安装到游戏根目录。";
         foreach (var sf in new[] { Environment.SpecialFolder.Windows, Environment.SpecialFolder.System, Environment.SpecialFolder.ProgramFiles,
                                    Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.Desktop,
                                    Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.ApplicationData,
@@ -73,7 +73,7 @@ public sealed class InstallEngine
         {
             string p = Environment.GetFolderPath(sf);
             if (p.Length > 0 && string.Equals(full, p.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-                return "Choose a folder of its own inside it, like " + Path.Combine(p, "Reloaded-II") + ".";
+                return $"请在此目录下新建一个文件夹，例如 {Path.Combine(p, "Reloaded-II")}。";
         }
         return null;
     }
@@ -100,7 +100,7 @@ public sealed class InstallEngine
             testing = await _source.TestingAsync(ct);
             if (testing != null && Manifest.ParseVersion(testing.Version) <= Manifest.ParseVersion(latest.Version)) testing = null;
         }
-        catch (Exception ex) { problem = $"Could not reach {_source.Describe} to get the mod's files ({ex.Message}). Check your internet connection, then open the installer again."; }
+        catch (Exception ex) { problem = $"无法从 {_source.Describe} 获取 Mod 版本信息。请检查网络连接后重新打开安装器。\n{ex.Message}"; }
         return new InstallState(game, reloaded, installed, latest, problem, testing, CurrentOptions(game, reloaded));
     }
 
@@ -129,15 +129,15 @@ public sealed class InstallEngine
         && Path.GetFullPath(dir).TrimEnd('\\').StartsWith(Path.GetFullPath(_testDir).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>How the player starts the mod after the last run, for the done message.</summary>
-    public string HowToPlay { get; private set; } = $"Open \"{Product.ShortcutName}\" on your Desktop to play.";
+    public string HowToPlay { get; private set; } = $"双击桌面上的“{Product.ShortcutName}”即可开始游戏。";
 
     /// <param name="version">The version to bring the mod to, older than the installed one too; Stable when null.</param>
     public async Task<bool> InstallAsync(InstallState state, InstallMode mode, string folder, CancellationToken ct, InstallKind kind = InstallKind.Install, Manifest? version = null,
                                          InstallOptions? options = null)
     {
         try { return await Run(state, mode, folder, kind, version, options ?? state.Options ?? InstallOptions.Defaults, ct); }
-        catch (OperationCanceledException) { _ui.Log("Cancelled."); return false; }
-        catch (Exception ex) { _ui.Error("The installation stopped", ex.Message); return false; }
+        catch (OperationCanceledException) { _ui.Log("已取消安装。"); return false; }
+        catch (Exception ex) { _ui.Error("安装已中止", ex.Message); return false; }
     }
 
     async Task<bool> Run(InstallState state, InstallMode mode, string folder, InstallKind kind, Manifest? chosen, InstallOptions options, CancellationToken ct)
@@ -146,15 +146,15 @@ public sealed class InstallEngine
         string? game = state.GameExe;
         if (game == null || !File.Exists(game))
         {
-            _ui.Log("Persona 5 Royal was not found in your Steam libraries. Please choose P5R.exe.");
-            game = _ui.BrowseForFile($"Choose {Product.GameExe}", $"{Product.GameExe}|{Product.GameExe}");
-            if (game == null) { _ui.Log("Cancelled: no game chosen."); return false; }
+            _ui.Log("在 Steam 库中找不到《女神异闻录 5 皇家版》，请手动选择 P5R.exe。");
+            game = _ui.BrowseForFile($"选择游戏程序 {Product.GameExe}", $"{Product.GameExe}|{Product.GameExe}");
+            if (game == null) { _ui.Log("未选择游戏，已取消安装。"); return false; }
         }
         string gameDir = Path.GetDirectoryName(game)!;
-        _ui.Log($"Game: {game}");
+        _ui.Log($"游戏路径 {game}");
         if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Product.GameExe)).Length > 0)
         {
-            _ui.Error("The game is running", "Please close Persona 5 Royal first, then press Install again.");
+            _ui.Error("游戏正在运行", "请先保存并退出《女神异闻录 5 皇家版》，再重试。");
             return false;
         }
         var release = chosen ?? state.Latest ?? await _source.ManifestAsync(ct);
@@ -163,14 +163,14 @@ public sealed class InstallEngine
         // 2. where Reloaded is or goes
         var reloaded = state.Reloaded ?? ReloadedSetup.FindExisting();
         bool newReloaded = reloaded == null;
-        if (newReloaded && FolderProblem(folder, gameDir) is { } problem) { _ui.Error("Choose another folder", problem); return false; }
+        if (newReloaded && FolderProblem(folder, gameDir) is { } problem) { _ui.Error("请选择其他文件夹", problem); return false; }
         if (newReloaded && Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any() && !File.Exists(Path.Combine(folder, "Reloaded-II.exe"))
-            && !_ui.AskYesNo("The folder has other files", $"{folder} already has other files in it. Reloaded II's files go into it beside them, and a file of the same name is replaced.\n\nUse this folder anyway?"))
-        { _ui.Log("Cancelled: choose an empty folder or a new one."); return false; }
+            && !_ui.AskYesNo("文件夹中已有其他文件", $"{folder} 中已有其他文件。安装 Reloaded II 会覆盖同名文件。\n\n确定要使用这个文件夹吗？"))
+        { _ui.Log("已取消安装。请选择空文件夹或新建文件夹。"); return false; }
         string modsDir = reloaded?.ModsDir ?? Path.Combine(folder, "Mods");
         if (newReloaded && ReloadedSetup.ConfigExists
-            && !_ui.AskYesNo("Reloaded II's settings", $"Reloaded II's settings file exists but names a Reloaded that is gone:\n{ReloadedSetup.ConfigPath}\n\nReplace it with the new Reloaded II in {folder}?"))
-        { _ui.Log("Cancelled: Reloaded II's settings were left as they are."); return false; }
+            && !_ui.AskYesNo("Reloaded II 设置", $"找到了配置文件 {ReloadedSetup.ConfigPath}，但其中指定的 Reloaded II 已不存在。\n\n要改用 {folder} 中的新版 Reloaded II 吗？"))
+        { _ui.Log("已取消安装，保留原有的 Reloaded II 设置。"); return false; }
 
         // 3. what will happen, before anything is written (Haru: say the size and where the files go)
         var (todo, keptNewer) = new PackageSync(_ui, _source).Plan(release, modsDir, force: kind == InstallKind.Reinstall);
@@ -179,48 +179,48 @@ public sealed class InstallEngine
         bool extract = GameDataExtractor.CanExtract(modDir) && (kind == InstallKind.Reinstall || !GameDataExtractor.Ready(modDir, gameDir));
         long need = todo.Sum(t => t.File.Size) + (newReloaded ? 120_000_000 : 0) + (extract ? GameDataExtractor.ApproxBytes : 0);
         var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(modsDir))!);   // a network folder was refused above
-        string runtimes = Runtimes.HasDesktopRuntime9() && Runtimes.HasVcRuntime() ? "" : "\n · Microsoft's .NET 9 and Visual C++ runtimes, which are missing: installed once for the whole PC (Windows asks for permission).";
+        string runtimes = Runtimes.HasDesktopRuntime9() && Runtimes.HasVcRuntime() ? "" : " · 将为本机安装缺少的 .NET 9 或 Visual C++ 运行库，Windows 会请求授权。\n";
         string summary =
-            $"{(kind == InstallKind.Reinstall ? "Reinstall" : state.InstalledVersion == null ? "Install" : back ? "Go back to" : "Update to")} {Product.Name} {release.Version}.\n\n" +
-            (back ? "Your settings and your saves stay as they are.\n\n" : string.IsNullOrWhiteSpace(release.Notes) ? "" : $"What's new: {release.Notes.Trim()}\n\n") +
-            (download == 0 ? "Download: nothing, every file is already up to date.\n"
-                : $"Download: about {Mb(download)}{(newReloaded ? " including Reloaded II" : "")}. Files to install: {todo.Count} of {release.Files.Count}.\n") +
-            $"Space needed on drive {drive.Name.TrimEnd('\\', ':')}: about {Mb(need)} ({Mb(drive.AvailableFreeSpace)} free).\n\nWhere the files go:\n" +
-            (newReloaded ? $" · Reloaded II: {folder}\n" : $" · Your Reloaded II: {reloaded!.RootDir}\n") +
-            $" · The mod: {modDir}\n" +
-            (extract ? $" · The game data the mod reads, extracted from your own game (about {Mb(GameDataExtractor.ApproxBytes)}): {dataDir}\n" : "") +
-            (newReloaded ? $" · Reloaded II's settings file: {Path.GetDirectoryName(ReloadedSetup.ConfigPath)}\n" : "") +
-            (options.SteamStart ? $" · Starting the game from Steam starts the mod: Reloaded II's bootstrapper and the Ultimate ASI Loader go into the game's folder, {gameDir}\n"
-                : SteamStart.IsOn(gameDir) ? " · Starting the game from Steam no longer starts the mod: Reloaded II's bootstrapper is taken out of the game's folder\n" : "") +
-            (options.HideConsole ? " · Reloaded II's console window: hidden (for every game you use with Reloaded II)\n" : " · Reloaded II's console window: shown\n") +
-            (options.Shortcuts ? $" · Shortcuts on the Desktop and in the Start menu: {Product.ShortcutName}\n"
-                : HasShortcuts ? $" · The shortcuts \"{Product.ShortcutName}\" on the Desktop and in the Start menu are removed\n" : "") +
-            (!options.SteamStart && !options.Shortcuts ? " · With neither Steam start nor shortcuts, start the game from Reloaded II to play with the mod.\n" : "") +
-            (runtimes.Length > 0 ? runtimes.TrimStart('\n') + "\n" : "") + "\nContinue?";
-        if (need > drive.AvailableFreeSpace) { _ui.Error("Not enough space", summary.Replace("\n\nContinue?", "") + "\n\nFree some space on that drive, or choose another folder."); return false; }
-        if (!_ui.AskYesNo($"{Product.Name} {release.Version}", summary)) { _ui.Log("Cancelled."); return false; }
+            $"{(kind == InstallKind.Reinstall ? "重新安装" : state.InstalledVersion == null ? "安装" : back ? "回退到" : "更新到")} {Product.Name} {release.Version}。\n\n" +
+            (back ? "将保留你的设置和存档。\n\n" : string.IsNullOrWhiteSpace(release.Notes) ? "" : $"本次更新\n{release.Notes.Trim()}\n\n") +
+            (download == 0 ? "所有文件均为最新，无需下载。\n"
+                : $"需下载约 {Mb(download)}{(newReloaded ? "（含 Reloaded II）" : "")}。共 {release.Files.Count} 个文件，本次安装 {todo.Count} 个。\n") +
+            $"{drive.Name.TrimEnd('\\', ':')} 盘需要约 {Mb(need)} 空间，当前可用 {Mb(drive.AvailableFreeSpace)}。\n\n安装位置和选项\n" +
+            (newReloaded ? $" · Reloaded II 安装目录 {folder}\n" : $" · 使用现有的 Reloaded II 目录 {reloaded!.RootDir}\n") +
+            $" · Mod 安装目录 {modDir}\n" +
+            (extract ? $" · 将从本机游戏提取约 {Mb(GameDataExtractor.ApproxBytes)} 的数据到 {dataDir}\n" : "") +
+            (newReloaded ? $" · Reloaded II 配置目录 {Path.GetDirectoryName(ReloadedSetup.ConfigPath)}\n" : "") +
+            (options.SteamStart ? $" · 从 Steam 启动游戏时自动加载 Mod。将把 Reloaded II 引导程序和 Ultimate ASI Loader 安装到 {gameDir}\n"
+                : SteamStart.IsOn(gameDir) ? " · 将移除游戏目录中的 Reloaded II 引导程序，从 Steam 启动游戏时不再加载 Mod。\n" : "") +
+            (options.HideConsole ? " · 所有使用 Reloaded II 的游戏都将隐藏控制台窗口。\n" : " · 显示 Reloaded II 控制台窗口。\n") +
+            (options.Shortcuts ? $" · 在桌面和开始菜单创建“{Product.ShortcutName}”快捷方式。\n"
+                : HasShortcuts ? $" · 移除桌面和开始菜单中的“{Product.ShortcutName}”快捷方式。\n" : "") +
+            (!options.SteamStart && !options.Shortcuts ? " · 未启用 Steam 自动加载，也未创建快捷方式。请从 Reloaded II 启动游戏以使用 Mod。\n" : "") +
+            runtimes + "\n是否继续？";
+        if (need > drive.AvailableFreeSpace) { _ui.Error("磁盘空间不足", summary.Replace("\n\n是否继续？", "") + "\n\n请释放磁盘空间或选择其他文件夹。"); return false; }
+        if (!_ui.AskYesNo($"{Product.Name} {release.Version}", summary)) { _ui.Log("已取消安装。"); return false; }
 
         // 4. Windows' runtimes, then Reloaded
         await Runtimes.EnsureAsync(_http, _ui, ct);
         if (newReloaded) reloaded = await ReloadedSetup.InstallPortableAsync(folder, release, _http, _ui, ct);
-        else _ui.Log($"Using your Reloaded II in {reloaded!.RootDir}.");
+        else _ui.Log($"正在使用 {reloaded!.RootDir} 中的 Reloaded II。");
 
-        foreach (var (folder2, version) in keptNewer) _ui.Log($"Kept your newer {folder2} {version}: other mods may use it.");
+        foreach (var (folder2, version) in keptNewer) _ui.Log($"已保留较新的 {folder2} {version}，其他 Mod 可能需要它。");
         // the game started while the steps above ran: its files would be locked half-way
         if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Product.GameExe)).Length > 0)
-        { _ui.Error("The game is running", "Please close Persona 5 Royal first, then press the button again."); return false; }
+        { _ui.Error("游戏正在运行", "请先保存并退出《女神异闻录 5 皇家版》，再重试。"); return false; }
 
         // 5. the mod's files: only the ones that differ
-        _ui.Log(todo.Count == 0 ? "The mod's files are already up to date." : $"Downloading the mod ({Mb(release.PackageSize)}) to install {todo.Count} files"
-                + (todo.Count <= 10 ? ": " + string.Join(", ", todo.Select(t => t.File.Path.Split('/').Last())) : "") + "...");
+        _ui.Log(todo.Count == 0 ? "Mod 文件已是最新。" : $"正在下载 Mod（{Mb(release.PackageSize)}），将安装 {todo.Count} 个文件"
+                + (todo.Count <= 10 ? "，包括 " + string.Join("、", todo.Select(t => t.File.Path.Split('/').Last())) : "") + "…");
         int removed = await new PackageSync(_ui, _source).ApplyAsync(release, reloaded!.ModsDir, todo, ct);
-        if (removed > 0) _ui.Log($"Removed {removed} files this version does not use.");
+        if (removed > 0) _ui.Log($"已移除当前版本不再使用的 {removed} 个文件。");
 
         // 6. starting from Steam (SteamStart): set up or taken out. A test install touches only a game folder inside its test folder
         //    A step that fails (a locked file, a folder that needs administrator rights) is said and the install goes on: the mod is still
         //    turned on below, and the shortcuts are made when Steam start was asked for and is not there (review 28)
         bool steamOn = SteamStart.IsOn(gameDir);
-        if (_opt.Test && !InTestDir(gameDir)) _ui.Log("Test install: the game's folder is left as it is.");
+        if (_opt.Test && !InTestDir(gameDir)) _ui.Log("测试安装，保留原游戏目录。");
         else
         {
             string loader = Path.Combine(reloaded.ModsDir, Product.ModId, SteamStart.LoaderInMod);
@@ -236,7 +236,7 @@ public sealed class InstallEngine
             }
             catch (Exception ex)
             {
-                _ui.Log($"Steam start could not be {(options.SteamStart ? "set up" : "taken out")}: {ex.Message}");
+                _ui.Log($"无法{(options.SteamStart ? "启用" : "关闭")} Steam 自动加载。{ex.Message}");
                 if (options.SteamStart) try { SteamStart.RemoveBootstrapper(gameDir); } catch (Exception) { }
             }
             steamOn = SteamStart.IsOn(gameDir);
@@ -244,13 +244,13 @@ public sealed class InstallEngine
 
         // 7. the game's entry in Reloaded, the mod enabled; Reloaded does not load itself a second time while the game loads it (DontInject)
         if (AppConfigWriter.Write(reloaded.AppsDir, game, dontInject: steamOn))
-            _ui.Log("Reloaded II's entry for the game could not be read, so it was made again; the old one is kept as AppConfig.json.bak.");
-        _ui.Log("The mod is turned on for Persona 5 Royal.");
+            _ui.Log("无法读取 Reloaded II 的游戏配置，已重新创建。旧配置已保存为 AppConfig.json.bak。");
+        _ui.Log("已为《女神异闻录 5 皇家版》启用 Mod。");
 
         // 8. Reloaded's console window (its own setting, the whole PC's)
         if (ReloadedSetup.SetShowConsole(!options.HideConsole))
-            _ui.Log(options.HideConsole ? "Reloaded II's console window is hidden." : "Reloaded II's console window is shown.");
-        else _ui.Log("Reloaded II's console setting could not be changed: its settings file could not be read or written.");
+            _ui.Log(options.HideConsole ? "已隐藏 Reloaded II 控制台窗口。" : "已显示 Reloaded II 控制台窗口。");
+        else _ui.Log("无法读写 Reloaded II 的配置文件，控制台设置未更改。");
 
         // 9. the shortcuts, BEFORE the game data: an extraction that fails leaves a playable install (the mod extracts it on its
         //    first start; review, 2026-10-29). Made when chosen, and when Steam start was asked for and could not be set up: the
@@ -258,59 +258,59 @@ public sealed class InstallEngine
         bool shortcuts = options.Shortcuts || options.SteamStart && !steamOn;
         try
         {
-            if (_opt.Test) _ui.Log("Test install: no shortcuts made or removed.");
+            if (_opt.Test) _ui.Log("测试安装，跳过快捷方式设置。");
             else if (shortcuts)
             {
                 string args = $"--launch \"{game}\"";
                 ShortcutWriter.Create(DesktopShortcut, reloaded.LauncherPath, args, reloaded.RootDir, game, Product.ShortcutTitle);
                 ShortcutWriter.Create(StartMenuShortcut, reloaded.LauncherPath, args, reloaded.RootDir, game, Product.ShortcutTitle);
-                _ui.Log($"Shortcuts made: \"{Product.ShortcutName}\" on the Desktop and in the Start menu{(options.Shortcuts ? "" : ", as Steam start could not be set up")}.");
+                _ui.Log($"{(options.Shortcuts ? "" : "无法启用 Steam 自动加载。")}已在桌面和开始菜单创建“{Product.ShortcutName}”快捷方式。");
             }
             else if (HasShortcuts)
             {
                 // only OURS: a shortcut of that name that starts Reloaded II (a player's own of the same name stays; review 28)
                 foreach (var lnk in new[] { DesktopShortcut, StartMenuShortcut })
                     if (File.Exists(lnk) && ShortcutWriter.TargetOf(lnk)?.EndsWith("Reloaded-II.exe", StringComparison.OrdinalIgnoreCase) == true) File.Delete(lnk);
-                _ui.Log($"The shortcuts \"{Product.ShortcutName}\" are removed.");
+                _ui.Log($"已移除“{Product.ShortcutName}”快捷方式。");
             }
         }
-        catch (Exception ex) { _ui.Log($"The shortcuts could not be {(shortcuts ? "made" : "removed")}: {ex.Message}"); }
+        catch (Exception ex) { _ui.Log($"无法{(shortcuts ? "创建" : "移除")}快捷方式。{ex.Message}"); }
         // no copy of the installer and no shortcut to it (Haru, 2026-10-29: "we don't want to put the mod exe in the start menu for
         // players"): an update is the downloaded installer run again. Reloaded's own, to add more mods: once, with a new Reloaded
         if (!_opt.Test && newReloaded && mode == InstallMode.WithReloaded)
         {
             ShortcutWriter.Create(Path.Combine(ShortcutWriter.StartMenuDir, "Reloaded II.lnk"), reloaded.LauncherPath, "", reloaded.RootDir, reloaded.LauncherPath);
-            _ui.Log("Shortcut made: \"Reloaded II\" in the Start menu.");
+            _ui.Log("已在开始菜单创建 Reloaded II 快捷方式。");
         }
         try
         {
             File.WriteAllText(Path.Combine(reloaded.ModsDir, Product.ModId, OptionsMarker),
-            $"{{\n  \"note\": \"The installer's options were shown here once: from now on its check boxes start as the PC is.\",\n" +
+            $"{{\n  \"note\": \"下次打开安装器时，将根据本机当前配置显示各选项。\",\n" +
             $"  \"steam_start\": {(steamOn ? "true" : "false")},\n  \"hide_console\": {(options.HideConsole ? "true" : "false")},\n" +
             $"  \"shortcuts\": {(shortcuts ? "true" : "false")}\n}}\n");
         }
-        catch (Exception ex) { _ui.Log($"The installer's note of the options could not be written: {ex.Message}"); }
-        HowToPlay = steamOn ? "Start Persona 5 Royal from Steam to play."
-                  : shortcuts ? $"Open \"{Product.ShortcutName}\" on your Desktop to play."
-                  : "Start Persona 5 Royal from Reloaded II to play.";
+        catch (Exception ex) { _ui.Log($"无法保存安装选项。{ex.Message}"); }
+        HowToPlay = steamOn ? "从 Steam 启动《女神异闻录 5 皇家版》即可使用 Mod。"
+                  : shortcuts ? $"双击桌面上的“{Product.ShortcutName}”即可开始游戏。"
+                  : "请从 Reloaded II 启动《女神异闻录 5 皇家版》。";
 
         // 10. the game data
         if (extract)
         {
-            _ui.Log($"Extracting the game data the mod reads from your game into {dataDir}. This takes a minute or two.");
+            _ui.Log($"正在从本机游戏提取 Mod 所需的数据到 {dataDir}，大约需要一到两分钟。");
             try
             {
                 int n = await Task.Run(() => GameDataExtractor.Extract(modDir, gameDir, _ui, ct), ct);
-                _ui.Log($"Extracted {n} game files.");
+                _ui.Log($"已提取 {n} 个游戏文件。");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _ui.Log($"The game data could not be extracted now ({ex.Message}). The mod extracts it by itself on its first start.");
+                _ui.Log($"提取游戏数据失败。{ex.Message} Mod 将在首次启动时自动提取。");
             }
         }
-        else _ui.Log(GameDataExtractor.CanExtract(modDir) ? "The game data is already extracted." : "The game data folder is a link to another folder: it was left as it is.");
+        else _ui.Log(GameDataExtractor.CanExtract(modDir) ? "游戏数据已提取。" : "游戏数据目录是指向其他文件夹的链接，已保留原状。");
 
-        _ui.Log($"Done: {Product.Name} {release.Version} is installed{(_opt.Test ? " in the test folder" : "")}.");
+        _ui.Log($"已将 {Product.Name} {release.Version} 安装到{(_opt.Test ? "测试目录" : modDir)}。");
         return true;
     }
 

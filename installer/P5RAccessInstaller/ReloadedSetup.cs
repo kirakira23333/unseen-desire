@@ -84,7 +84,7 @@ public static class ReloadedSetup
         string zip = Path.Combine(tmpDir, $"Reloaded-II-{release.ReloadedVersion}.zip");
         try
         {
-            ui.Log($"Downloading Reloaded II {release.ReloadedVersion} from its official page on GitHub (about 25 MB)...");
+            ui.Log($"正在从 GitHub 官方发行页下载 Reloaded II {release.ReloadedVersion}（约 25 MB）…");
             using (var r = await http.GetAsync(release.ReloadedUrl, HttpCompletionOption.ResponseHeadersRead, ct))
             {
                 r.EnsureSuccessStatusCode();
@@ -96,13 +96,13 @@ public static class ReloadedSetup
                 {
                     await dst.WriteAsync(buf.AsMemory(0, n), ct);
                     got += n;
-                    ui.Progress("Downloading Reloaded II", (int)(got * 100 / Math.Max(1, total)));
+                    ui.Progress("正在下载 Reloaded II", (int)(got * 100 / Math.Max(1, total)));
                 }
             }
             // the build the release was tested with, byte for byte (the release's list carries its SHA-256)
             if (release.ReloadedSha256 != null && Manifest.Sha256Of(zip) != release.ReloadedSha256)
-                throw new InvalidDataException("Reloaded II's download is not the expected file. Check your connection, then run the installer again.");
-            ui.Log($"Unpacking Reloaded II into {root} ...");
+                throw new InvalidDataException("下载的 Reloaded II 文件与发行版不符。请检查网络连接后重新运行安装器。");
+            ui.Log($"正在将 Reloaded II 解压到 {root}…");
             ZipFile.ExtractToDirectory(zip, root, overwriteFiles: true);
         }
         finally
@@ -110,7 +110,7 @@ public static class ReloadedSetup
             try { Directory.Delete(tmpDir, recursive: true); } catch (Exception) { }
         }
         string launcher = Path.Combine(root, "Reloaded-II.exe");
-        if (!File.Exists(launcher)) throw new InvalidDataException("Reloaded II's download did not contain Reloaded-II.exe.");
+        if (!File.Exists(launcher)) throw new InvalidDataException("下载的 Reloaded II 压缩包中缺少 Reloaded-II.exe。");
 
         var info = new ReloadedInfo(launcher, Path.Combine(root, "Mods"), Path.Combine(root, "Apps"));
         foreach (var d in new[] { info.ModsDir, info.AppsDir, Path.Combine(root, "User", "Mods"), Path.Combine(root, "User", "Misc"), Path.Combine(root, "Plugins") })

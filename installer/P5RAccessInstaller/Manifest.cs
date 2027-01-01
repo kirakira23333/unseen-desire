@@ -31,14 +31,14 @@ public sealed record Manifest(
     /// <summary>The release's list, checked: every field there, every hash 64 hex characters (lower-cased); throws when not.</summary>
     public static Manifest Parse(string json)
     {
-        var m = JsonSerializer.Deserialize<Manifest>(json, Options) ?? throw new InvalidDataException("The release's file list is empty.");
+        var m = JsonSerializer.Deserialize<Manifest>(json, Options) ?? throw new InvalidDataException("发行版的文件清单为空。");
         if (string.IsNullOrWhiteSpace(m.Version) || string.IsNullOrWhiteSpace(m.ReloadedUrl) || m.Files is null || m.Files.Count == 0)
-            throw new InvalidDataException("The release's file list is incomplete.");
+            throw new InvalidDataException("发行版的文件清单不完整。");
         var files = new List<ManifestFile>(m.Files.Count);
         foreach (var f in m.Files)
         {
             if (f is null || string.IsNullOrWhiteSpace(f.Path) || f.Sha256 is not { Length: 64 } h || !h.All(Uri.IsHexDigit) || f.Size < 0)
-                throw new InvalidDataException("The release's file list has a broken entry.");
+                throw new InvalidDataException("发行版的文件清单中有无效条目。");
             files.Add(f with { Sha256 = h.ToLowerInvariant() });
         }
         return m with { Notes = m.Notes ?? "", Files = files, ReloadedSha256 = m.ReloadedSha256?.ToLowerInvariant() };
@@ -67,7 +67,7 @@ public sealed class ReleaseSource(string root, HttpClient http)
 {
     readonly string _root = root.TrimEnd('/', '\\') + "/";
     bool IsLocal => !_root.StartsWith("http", StringComparison.OrdinalIgnoreCase);
-    public string Describe => IsLocal ? "a local folder" : new Uri(_root).Host;
+    public string Describe => IsLocal ? "本地文件夹" : new Uri(_root).Host;
 
     public Task<Manifest> ManifestAsync(CancellationToken ct) => ListAsync(ReleaseFeed.Stable, ct);
 
@@ -83,7 +83,7 @@ public sealed class ReleaseSource(string root, HttpClient http)
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(30));
         var release = Manifest.Parse(await http.GetStringAsync(_root + file, cts.Token));
-        if (release.PackageSize <= 0) throw new InvalidDataException("The release is missing the download size.");
+        if (release.PackageSize <= 0) throw new InvalidDataException("发行版清单中缺少下载大小。");
         return release;
     }
 
@@ -101,7 +101,7 @@ public sealed class ReleaseSource(string root, HttpClient http)
         while ((read = await stream.ReadAsync(buffer, timeout.Token)) > 0)
         {
             zip.Write(buffer, 0, read);
-            ui.Progress("Downloading the mod", (int)(zip.Length * 100 / release.PackageSize));
+            ui.Progress("正在下载 Mod", (int)(zip.Length * 100 / release.PackageSize));
         }
         zip.Position = 0;
         return new ZipArchive(zip, ZipArchiveMode.Read);

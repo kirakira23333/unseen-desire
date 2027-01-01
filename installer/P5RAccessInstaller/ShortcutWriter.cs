@@ -23,7 +23,7 @@ public static class ShortcutWriter
     public static void Create(string lnkPath, string target, string arguments, string workingDir, string iconPath, string? description = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(lnkPath)!);
-        var t = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("Windows Script Host is unavailable.");
+        var t = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("Windows 脚本宿主不可用。");
         dynamic shell = Activator.CreateInstance(t)!;
         dynamic sc = shell.CreateShortcut(lnkPath);
         sc.TargetPath = target;
