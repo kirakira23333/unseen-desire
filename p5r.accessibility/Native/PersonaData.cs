@@ -20,6 +20,11 @@ internal static unsafe class PersonaData
 
     internal record struct Entry(int Id, string Name, string? Arcana, int Level, int[] Skills, int[] Stats);
 
+    internal static string Identity(Entry p)
+        => p.Arcana is { Length: > 0 } arcana
+            ? $"{arcana}, {p.Name}, {Components.ScreenWords.Level} {p.Level}"
+            : $"{p.Name}, {Components.ScreenWords.Level} {p.Level}";
+
     internal static int SlotInUse()
     {
         uint slot = 0;

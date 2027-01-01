@@ -177,8 +177,7 @@ internal unsafe class CampItem
         if (!TryReadRaw(block + 0x48290 + cursor * 2, &slot, 2) || PersonaData.Get(slot) is not { } p) return;
         _pickedPersona = p.Id;
         if (cursor == spokenTarget) return;
-        string arcana = p.Arcana is null ? "" : $", {p.Arcana}";
-        string line = $"{p.Name}{arcana}, {ScreenWords.Level} {p.Level}, {ModWords.Of(cursor + 1, count)}";
+        string line = $"{PersonaData.Identity(p)}, {ModWords.Of(cursor + 1, count)}";
         if (spokenTarget < 0) line = $"{WhoOn} {line}";
         spokenTarget = cursor;
         Speech.SayAsync(PersonaLooks.After(line, PersonaDescriptions.Persona(p.Id)));

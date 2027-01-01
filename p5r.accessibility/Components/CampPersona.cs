@@ -85,12 +85,11 @@ internal unsafe class CampPersona
                 if (!TryReadRaw(block + 0x12E + cursor * 2, &slot, 2)) continue;
                 if (PersonaData.Get(slot) is not { } p) continue;
 
-                string arcana = p.Arcana is null ? "" : $", {p.Arcana}";
                 string inUse = slot == PersonaData.SlotInUse() ? ModWords.Get("camp.pe.in_use", ", in use") : "";
-                string line;
+                string line = PersonaData.Identity(p) + inUse;
                 if (step == ListInput)
                 {
-                    line = $"{p.Name}{arcana}, {ScreenWords.Level} {p.Level}{inUse}, {ModWords.Of(cursor + 1, count)}";
+                    line += $", {ModWords.Of(cursor + 1, count)}";
                     if (spoken.step != ListInput) line = $"{ScreenWords.Get("camp.q.persona", "Which Persona do you want to change to?")} {line}";
                 }
                 else
@@ -110,7 +109,7 @@ internal unsafe class CampPersona
                     }
                     string next = PersonaData.NextSkill(p.Id, p.Level) is { } n ? $" {ScreenWords.NextSkill} {ScreenWords.Level} {n.Level}: {n.Name}." : "";
                     string trait = PersonaData.TraitLine(PersonaData.TraitOf(p.Id)) is { } t ? $" {t}" : "";
-                    line = $"{p.Name}{arcana}, {ScreenWords.Level} {p.Level}{inUse}.{trait}{page} {PersonaData.StatLine(p.Stats)}{Party.AccessorySkill(1)} {PersonaData.SkillLine(p.Skills)}{next}";
+                    line += $".{trait}{page} {PersonaData.StatLine(p.Stats)}{Party.AccessorySkill(1)} {PersonaData.SkillLine(p.Skills)}{next}";
                     if (spoken.step != StatsView) line = ModWords.Fill("camp.pe.stats", "Stats. {s1} {s2}: traits and skills. {s3}: Background.", ("s1", line),
             ("s2", Key(SubAction, "N")), ("s3", Key(BackgroundAction, "Ctrl")));
                 }
