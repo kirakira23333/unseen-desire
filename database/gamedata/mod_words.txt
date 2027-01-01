@@ -16671,16 +16671,12 @@ camp.stats.not_in_party	DE	3cee6655	Nicht in der Gruppe
 camp.stats.not_in_party	ES	3cee6655	Fuera del grupo
 camp.stats.not_in_party	JP	3cee6655	パーティー外
 camp.stats.not_in_party	KR	3cee6655	파티 밖
-camp.stats.not_in_party	SC	3cee6655	不在队伍中
-camp.stats.not_in_party	TC	3cee6655	不在隊伍中
 camp.stats.party	FR	32b29937	Équipe
 camp.stats.party	IT	32b29937	Gruppo
 camp.stats.party	DE	32b29937	Gruppe
 camp.stats.party	ES	32b29937	Grupo
 camp.stats.party	JP	32b29937	パーティー
 camp.stats.party	KR	32b29937	파티
-camp.stats.party	SC	32b29937	队伍中
-camp.stats.party	TC	32b29937	隊伍中
 camp.stats.ranged_times	FR	65adc1e8	{s1} {s2} fois {s3}
 camp.stats.ranged_times	IT	65adc1e8	{s1} {s2} per {s3}
 camp.stats.ranged_times	DE	65adc1e8	{s1} {s2} mal {s3}

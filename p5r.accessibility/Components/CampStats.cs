@@ -90,8 +90,9 @@ internal unsafe class CampStats
                 if (count <= 0 || count > 12 || (uint)cursor >= (uint)count) continue;
                 if (!TryReadRaw(block + 0x1F0 + cursor * 2, &id, 2)) continue;
                 // the Orders cursor moves alone; the Background follows the Persona it shows; the list's row is said again when its member joins or leaves the line-up
+                bool? picked = step == ListInput ? Picked(block, cursor) : null;
                 int sub = step == Orders ? cursor * 8 + order : step == Background ? background!.Value.Key
-                        : step == ListInput ? cursor * 2 + (Picked(block, cursor) == true ? 1 : 0) : cursor;
+                        : step == ListInput ? cursor * 2 + (picked == true ? 1 : 0) : cursor;
                 // the I J K L rows: a member on the Stats tab and their details, the social stats (the Persona page is the
                 // status page's own: StatusPagePanel)
                 Panel(step is Details || step == ListInput && tab == 0 ? $"member|{id}" : step == Social ? "social" : null, id);
@@ -99,7 +100,7 @@ internal unsafe class CampStats
 
                 string? line = step switch
                 {
-                    ListInput => ListLine(id, cursor, count, tab, spoken, Picked(block, cursor)),
+                    ListInput => ListLine(id, cursor, count, tab, spoken, picked),
                     Details => DetailLine(id),
                     PersonaPage => PersonaLine(id),
                     Background => background!.Value.Line,
@@ -159,12 +160,18 @@ internal unsafe class CampStats
         _panelAt = now;
     }
 
+    private static string? MemberBadge(int id, bool? picked)
+    {
+        if (id == 1) return ScreenWords.Get("camp.stats.leader", "LEADER");
+        if (id == 8 || picked is null) return null;
+        // The Chinese screen draws PARTY beside active members and leaves the other rows blank.
+        if (GameLanguage.Code is "SC" or "TC") return picked.Value ? "PARTY" : null;
+        return picked.Value ? ModWords.Get("camp.stats.party", "Party") : ModWords.Get("camp.stats.not_in_party", "Not in party");
+    }
+
     private static string? ListLine(int id, int cursor, int count, int tab, (int step, int tab, int cursor) spoken, bool? picked)
     {
-        // the screen's own pick (Picked): it draws PARTY beside the members picked and nothing beside the others (Haru, 2026-11-04: "when you
-        // get Yusuke or other members later you need to choose between them the mod doesn't say selected or unselected"). Futaba (8) is never
-        // picked (the toggle refuses her) and what is drawn beside her was not seen: no word (silence beats a wrong one), as for an unread pick.
-        string? role = cursor == 0 ? ScreenWords.Get("camp.stats.leader", "Leader") : id == 8 || picked is null ? null : picked.Value ? ModWords.Get("camp.stats.party", "Party") : ModWords.Get("camp.stats.not_in_party", "Not in party");
+        string? role = MemberBadge(id, picked);
         string lead = role is null ? "" : $"{role}, ";
         string? body;
         if (tab == 0)
