@@ -26,10 +26,12 @@ internal static unsafe class CampText
     private const int BatonCounts = 288;
 
     /// <summary>A member as rows: 1 name, level, HP, SP · 2 EXP · 3 their Persona · 4 the equipment, each piece with its numbers.</summary>
-    internal static List<Battle.PanelCursor.Row> MemberRows(int id)
+    internal static List<Battle.PanelCursor.Row> MemberRows(int id) => MemberRows(id, ScreenWords.Level);
+
+    internal static List<Battle.PanelCursor.Row> MemberRows(int id, string levelLabel)
     {
         var rows = new List<Battle.PanelCursor.Row>();
-        if (Party.Describe(id) is not { } who) return rows;
+        if (Party.Describe(id, levelLabel) is not { } who) return rows;
         var head = who.Split(", ").ToList();
         rows.Add(new($"{who}.", head));
 

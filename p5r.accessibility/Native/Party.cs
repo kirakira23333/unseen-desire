@@ -180,10 +180,12 @@ internal static unsafe class Party
     }
 
     /// <summary>"Haru, level 11, HP 171 of 186, SP 82 of 91" (the maximum once the game has said it: <see cref="PartyMaxHp"/>) — or just the name when the stats do not check out.</summary>
-    internal static string? Describe(int id)
+    internal static string? Describe(int id) => Describe(id, Components.ScreenWords.Level);
+
+    internal static string? Describe(int id, string levelLabel)
     {
         string? name = Name(id);
         if (name is null) return null;
-        return Stats(id) is { } s ? $"{name}, {Components.ScreenWords.Level} {s.Level}, {Components.ScreenWords.Hp} {s.Hp}{PartyMaxHp.OfHp(id, s.Hp)}, {Components.ScreenWords.Sp} {s.Sp}{PartyMaxHp.OfSp(id, s.Sp)}" : name;
+        return Stats(id) is { } s ? $"{name}, {levelLabel} {s.Level}, {Components.ScreenWords.Hp} {s.Hp}{PartyMaxHp.OfHp(id, s.Hp)}, {Components.ScreenWords.Sp} {s.Sp}{PartyMaxHp.OfSp(id, s.Sp)}" : name;
     }
 }

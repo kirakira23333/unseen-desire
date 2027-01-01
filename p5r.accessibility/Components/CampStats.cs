@@ -138,6 +138,9 @@ internal unsafe class CampStats
         return row is >= 0 and < 12 && TryReadRaw(block + 0x20B8 + row, &pick, 1) ? pick != 0 : null;
     }
 
+    // INIT_P5CAMP 587 labels the member's level on both the list and the details page.
+    private static string MemberLevel => GameLanguage.Code is "SC" or "TC" ? "PLV" : ScreenWords.Level;
+
     private string _panelKey = "";
     private long _panelAt;
 
@@ -153,7 +156,7 @@ internal unsafe class CampStats
         }
         long now = Environment.TickCount64;
         if (key == _panelKey && now - _panelAt < 500) return;
-        var rows = key == "social" ? CampText.SocialRows(SocialOrder) : CampText.MemberRows(id);   // lang: mod text
+        var rows = key == "social" ? CampText.SocialRows(SocialOrder) : CampText.MemberRows(id, MemberLevel);   // lang: mod text
         if (rows.Count == 0) return;
         MenuPanel.Set(this, key, rows);
         _panelKey = key;
@@ -175,7 +178,7 @@ internal unsafe class CampStats
         string lead = role is null ? "" : $"{role}, ";
         string? body;
         if (tab == 0)
-            body = Party.Describe(id) is { } who ? $"{lead}{who}, {ModWords.Of(cursor + 1, count)}" : null;
+            body = Party.Describe(id, MemberLevel) is { } who ? $"{lead}{who}, {ModWords.Of(cursor + 1, count)}" : null;
         else
         {
             string? name = Party.Name(id);
@@ -199,7 +202,7 @@ internal unsafe class CampStats
 
     private static string? DetailLine(int id)
     {
-        string? who = Party.Describe(id);
+        string? who = Party.Describe(id, MemberLevel);
         if (who is null) return null;
         var parts = new List<string> { who };
         var exp = Party.Exp(id);
