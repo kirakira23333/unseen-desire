@@ -9505,6 +9505,14 @@ chal.within	JP	bfad30f8	{s1}行動以内で{s2}加算
 chal.within	KR	bfad30f8	{s1}행동 이내면 {s2} 추가
 chal.within	SC	bfad30f8	{s1}次行动以内，加{s2}分
 chal.within	TC	bfad30f8	{s1}次行動以內，加{s2}分
+map.has_confidant	FR	77abc987	Confident sur place
+map.has_confidant	IT	77abc987	Confidente presente
+map.has_confidant	DE	77abc987	Vertrauensperson vor Ort
+map.has_confidant	ES	77abc987	Hay un confidente
+map.has_confidant	JP	77abc987	コープ相手あり
+map.has_confidant	KR	77abc987	협력자 있음
+map.has_confidant	SC	77abc987	有协助人
+map.has_confidant	TC	77abc987	有協助人
 map.confidants_here	FR	f1fd0a5c	Confidents ici : {s1}
 map.confidants_here	IT	f1fd0a5c	Confidenti qui: {s1}
 map.confidants_here	DE	f1fd0a5c	Vertraute hier: {s1}

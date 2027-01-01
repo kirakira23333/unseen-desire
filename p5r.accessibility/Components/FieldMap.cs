@@ -1,3 +1,4 @@
+using System.Numerics;
 using p5r.accessibility.Components.Navigation;
 using p5r.accessibility.Native;
 using static p5r.accessibility.Utils;
@@ -240,10 +241,11 @@ internal unsafe class FieldMap
                 int station = -1, routeNow = -1;
                 bool cardUp = false;
                 string extra = "";
+                (nint Destination, int InsertAt) coop = default;
                 if (select != 0 && message != 0)
                 {
                     now = Mode.List;
-                    line = ListLine(select, message);
+                    line = ListLine(select, message, out coop);
                 }
                 else if (overview != 0)
                 {
@@ -278,6 +280,9 @@ internal unsafe class FieldMap
                 }
                 spoken = line;
 
+                // Only look up nearby NPCs when the destination is about to be spoken.
+                if (coop.Destination != 0 && DestinationNames(coop.Destination) is { Length: > 0 } names)
+                    line = line.Insert(coop.InsertAt, ", " + names);
                 string say = line;
                 // Opening or closing the card on the SAME station: the name, fare and description
                 // were just heard — say only what changed.
@@ -325,8 +330,9 @@ internal unsafe class FieldMap
     }
 
     /// <summary>"Backstreets, 2 of 3. Should I explore around...?"</summary>
-    private static string? ListLine(nint select, nint message)
+    private static string? ListLine(nint select, nint message, out (nint Destination, int InsertAt) coop)
     {
+        coop = default;
         ushort state = 0;
         int* c = stackalloc int[2];
         int count = 0;
@@ -339,12 +345,70 @@ internal unsafe class FieldMap
         ushort* rec = stackalloc ushort[2];
         if (!TryReadRaw(message + 0x88, &names, 8) || names < 0x10000) return null;
         if (!TryReadRaw(message + 0x94 + row * 0x14, rec, 4) || rec[0] > 200) return null;
-        string name = DialogueReader.ReadText(names + rec[0] * 0x38);
+        nint destination = names + rec[0] * 0x38;
+        string name = DialogueReader.ReadText(destination);
         if (name.Length == 0 || name == "NULL") return null;   // lang: id
 
+        // The game marks today's Confidant destinations with kinds 4 and 29 on the district list.
+        int flags = 0;
+        if (rec[1] is 4 or 29 && TryReadRaw(message + 0x28, &flags, 4) && (flags & 4) == 0)
+        {
+            name += ", " + ModWords.Get("map.has_confidant", "Confidant here");
+            coop = (destination, name.Length);
+        }
         string line = $"{name}, {ModWords.Of(row + 1, count)}.";
         // the hint in the game's language, off its own art (FIELD\PANEL\MSGSEL\MAP_TRAIN_ICON.SPD; ScreenWords "map.hint.KIND", RE §153)
         return Hints.TryGetValue(rec[1], out var hint) ? $"{line} {ScreenWords.Get($"map.hint.{rec[1]}", hint)}" : line;
+    }
+
+    private static string DestinationNames(nint destination)
+    {
+        nint map = TaskRegistry.WorkOf(TaskRegistry.FindNode("road map(FLD)"));
+        nint field = 0, area = 0, task = 0;
+        int scene = 0;
+        ushort* place = stackalloc ushort[8];
+        if (map == 0 || !TryReadRaw(destination + 0x28, place, 16)
+            || !TryReadRaw(map + 0x2E0, &field, 8) || !TryReadRaw(field + 0x1F0, &scene, 4) || scene != *(int*)place
+            || !TryReadRaw(field + 0x2A0, &area, 8) || !TryReadRaw(area + 0x7740, &task, 8)) return "";
+        nint npcs = TaskRegistry.WorkOf(task);
+        if (npcs == 0) return "";
+
+        var names = new List<string>();
+        int* marker = stackalloc int[8];
+        for (int i = 0; i < 24; i++)
+        {
+            // Entrance markers for other areas have no local NPC. Some destinations cover every floor.
+            if (!TryReadRaw(map + 0x370 + i * 0x70, marker, 32) || (marker[0] & 3) != 1
+                || marker[1] != place[0] || marker[2] != place[1] || marker[3] != place[3]
+                || (place[6] & 0x20) == 0 && marker[4] != place[2]) continue;
+            if (NpcAtMarker(npcs, *(Vector3*)(marker + 5)) is { Length: > 0 } name) names.Add(name);
+        }
+        return string.Join(", ", names);
+    }
+
+    private static string? NpcAtMarker(nint npcs, Vector3 position)
+    {
+        long* actor = stackalloc long[6];
+        for (int group = 0; group < 2; group++)
+        {
+            int count = 0;
+            nint array = 0;
+            if (!TryReadRaw(npcs + 0x80 + group * 4, &count, 4) || count is <= 0 or > 512
+                || !TryReadRaw(npcs + 0x228 - group * 8, &array, 8)) continue;
+            for (int i = 0; i < count; i++)
+            {
+                nint entry = array + i * 0x290;
+                Vector3 point;
+                if (!TryReadRaw(entry + 0x70, &point, sizeof(Vector3)) || point != position) continue;
+                // A hidden NPC can still occupy the same spawn point as the active one.
+                if (!TryReadRaw(entry, actor, 48) || actor[4] == 0 || (actor[0] & 0x4400000000000000) != 0
+                    || (actor[0] & 0x20000000000) == 0 && ((actor[0] & 0x10) == 0 || actor[5] == 0)) continue;
+                int id = 0;
+                if (TryReadRaw(entry + 0x280, &id, 4) && id > 0)
+                    return CheckPrompt.NameOf(CheckPrompt.TalkKind, id);
+            }
+        }
+        return null;
     }
 
     /// <summary>"Shibuya. Free pass. A young person's haven, …" — with the City card up, "City: …"
