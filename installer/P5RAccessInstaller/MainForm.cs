@@ -164,7 +164,7 @@ public class MainForm : Form, IUserInteraction
         _update.Text = latest == null ? "Update (the mod's files cannot be reached)"
             : have < Manifest.ParseVersion(latest.Version) ? $"Update to {latest.Version}"
             : have > Manifest.ParseVersion(latest.Version) ? $"Go back to {latest.Version}"
-            : $"Check for updates (you have {latest.Version}: only damaged or missing files are fetched)";
+            : $"Check for updates (you have {latest.Version}, only damaged or missing files are replaced)";
         _reinstall.Text = latest == null ? "Reinstall (the mod's files cannot be reached)" : $"Reinstall {latest.Version} (every file downloaded again, the game data extracted again)";
         foreach (var b in new[] { _install, _update, _reinstall }) b.AccessibleName = b.Text;
     }

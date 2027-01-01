@@ -75,7 +75,7 @@ internal sealed class ModMenu
 
     // ABOUT, in the menu itself (Haru, 2026-12-05: "let's put the about in the main mod menu not in help"): the mod, its version (its own
     // ModConfig.json), who made it, the links - COPIED on Enter, not opened (a browser takes the game out of focus, and P5R pauses)
-    private const string Website = "https://heavenay.com/unseenDesire/";
+    private const string Website = ReleaseFeed.Page;
     private const string DiscordInvite = "https://discord.gg/dwZ9GyUeKT";   // Haru's server, an invite that never expires (2026-12-05; the old one expired)
 
     private static List<HelpNode> AboutNodes()
@@ -84,7 +84,7 @@ internal sealed class ModMenu
         {
             new() { Name = "Unseen Desire", Text = ModWords.Fill("menu.about.version", "Version {s1}.", ("s1", UpdateCheck.InstalledVersion())) },
             new() { Name = ModWords.Get("menu.about.author", "Author"), Text = ModWords.Get("menu.about.made_by", "Made by Haru.") },
-            new() { Name = ModWords.Get("menu.about.website", "Website"), Text = ModWords.Get("menu.about.website_text", "heavenay.com/unseenDesire. Press Enter to copy the link."), Act = () => Copy(Website) },
+            new() { Name = ModWords.Get("menu.about.website", "Website"), Text = ModWords.Fill("menu.about.website_text", "{s1}. Press Enter to copy the link.", ("s1", Website)), Act = () => Copy(Website) },
         };
         if (DiscordInvite.Length > 0)
             list.Add(new() { Name = ModWords.Get("menu.about.discord", "Discord server"), Text = ModWords.Get("menu.about.discord_text", "Press Enter to copy the invite link."), Act = () => Copy(DiscordInvite) });

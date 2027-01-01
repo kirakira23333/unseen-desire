@@ -7,16 +7,11 @@ using static p5r.accessibility.Utils;
 namespace p5r.accessibility.Components;
 
 /// <summary>
-/// CHECK FOR UPDATES (Haru, 2026-12-05: "can we make a check for updates button?"): the site's two version lists read from heavenay.com, as the
-/// installer reads them (installer Product.BaseUrl: manifest.json and testing/manifest.json; the mirror holds no lists - 404), both at once and
-/// only their FIRST BYTES (each list is ~600 KB with the release's files, the version its first key: a range request answered in 0.4 - 0.7 s,
-/// the whole list took 2 - 8 s, live). <see cref="UpdateWords"/> says what that means; nothing is downloaded or changed: the installer updates.
-/// The menu's button (<see cref="Run"/>: the chime, then the line - Haru) and the title's notice once a launch (<see cref="UpdateNotice"/>).
+/// The title and the mod menu read the version at the start of the installer's GitHub release manifests.
 /// </summary>
 internal static class UpdateCheck
 {
-    private const string Site = "https://heavenay.com/unseenDesire/";
-    private const string StableList = "manifest.json", TestingList = "testing/manifest.json";
+    private const string Site = ReleaseFeed.Latest;
     private const int StartBytes = 512;
 
     /// <summary>The mod menu's "Check for updates at start" (on by default): the title's notice asks the site once a launch.</summary>
@@ -42,8 +37,8 @@ internal static class UpdateCheck
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd("UnseenDesire/" + (installed == "unknown" ? "0" : installed));   // lang: id
-        var stable = Task.Run(() => Version(http, StableList));
-        var testing = Task.Run(() => Version(http, TestingList));
+        var stable = Task.Run(() => Version(http, ReleaseFeed.Stable));
+        var testing = Task.Run(() => Version(http, ReleaseFeed.Testing));
         var (s, t) = (stable.GetAwaiter().GetResult(), testing.GetAwaiter().GetResult());
         return (s.Version, t.Version, t.Version == null && !t.Missing);
     }

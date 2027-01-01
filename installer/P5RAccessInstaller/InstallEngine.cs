@@ -32,7 +32,7 @@ public enum InstallKind
 {
     /// <summary>Not installed yet: everything.</summary>
     Install,
-    /// <summary>Only the files that changed; the game data only if it is missing.</summary>
+    /// <summary>Install changed files and extract missing game data.</summary>
     Update,
     /// <summary>Every file downloaded again and the game data extracted again (a broken install).</summary>
     Reinstall,
@@ -49,8 +49,8 @@ public sealed class InstallEngine
     public InstallEngine(IUserInteraction ui, Options opt)
     {
         _ui = ui; _opt = opt;
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("P5RAccessInstaller/1.0");
-        _source = new ReleaseSource(opt.Source, _http, opt.Source == Product.BaseUrl ? Product.MirrorUrl : null);
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("P5RAccessInstaller/1.1");
+        _source = new ReleaseSource(opt.Source, _http);
         if (opt.TestDir != null) { _testDir = opt.TestDir; ReloadedSetup.ConfigOverride = Path.Combine(opt.TestDir, "ReloadedII.json"); }
     }
 
@@ -174,7 +174,7 @@ public sealed class InstallEngine
 
         // 3. what will happen, before anything is written (Haru: say the size and where the files go)
         var (todo, keptNewer) = new PackageSync(_ui, _source).Plan(release, modsDir, force: kind == InstallKind.Reinstall);
-        long download = todo.Sum(t => t.File.Size) + (newReloaded ? 25_000_000 : 0);
+        long download = (todo.Count == 0 ? 0 : release.PackageSize) + (newReloaded ? 25_000_000 : 0);
         string modDir = Path.Combine(modsDir, Product.ModId), dataDir = Path.Combine(modDir, GameDataExtractor.Folder);
         bool extract = GameDataExtractor.CanExtract(modDir) && (kind == InstallKind.Reinstall || !GameDataExtractor.Ready(modDir, gameDir));
         long need = todo.Sum(t => t.File.Size) + (newReloaded ? 120_000_000 : 0) + (extract ? GameDataExtractor.ApproxBytes : 0);
@@ -184,7 +184,7 @@ public sealed class InstallEngine
             $"{(kind == InstallKind.Reinstall ? "Reinstall" : state.InstalledVersion == null ? "Install" : back ? "Go back to" : "Update to")} {Product.Name} {release.Version}.\n\n" +
             (back ? "Your settings and your saves stay as they are.\n\n" : string.IsNullOrWhiteSpace(release.Notes) ? "" : $"What's new: {release.Notes.Trim()}\n\n") +
             (download == 0 ? "Download: nothing, every file is already up to date.\n"
-                : $"Download: about {Mb(download)} ({todo.Count} of {release.Files.Count} files{(newReloaded ? ", and Reloaded II" : "")}).\n") +
+                : $"Download: about {Mb(download)}{(newReloaded ? " including Reloaded II" : "")}. Files to install: {todo.Count} of {release.Files.Count}.\n") +
             $"Space needed on drive {drive.Name.TrimEnd('\\', ':')}: about {Mb(need)} ({Mb(drive.AvailableFreeSpace)} free).\n\nWhere the files go:\n" +
             (newReloaded ? $" · Reloaded II: {folder}\n" : $" · Your Reloaded II: {reloaded!.RootDir}\n") +
             $" · The mod: {modDir}\n" +
@@ -211,7 +211,7 @@ public sealed class InstallEngine
         { _ui.Error("The game is running", "Please close Persona 5 Royal first, then press the button again."); return false; }
 
         // 5. the mod's files: only the ones that differ
-        _ui.Log(todo.Count == 0 ? "The mod's files are already up to date." : $"Downloading {todo.Count} files ({Mb(todo.Sum(t => t.File.Size))})"
+        _ui.Log(todo.Count == 0 ? "The mod's files are already up to date." : $"Downloading the mod ({Mb(release.PackageSize)}) to install {todo.Count} files"
                 + (todo.Count <= 10 ? ": " + string.Join(", ", todo.Select(t => t.File.Path.Split('/').Last())) : "") + "...");
         int removed = await new PackageSync(_ui, _source).ApplyAsync(release, reloaded!.ModsDir, todo, ct);
         if (removed > 0) _ui.Log($"Removed {removed} files this version does not use.");

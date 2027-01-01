@@ -10,9 +10,13 @@ nine of its languages: English, French, Italian, German, Spanish, Japanese, Kore
 
 ## Playing it
 
-Get the installer from the mod's page: https://heavenay.com/unseenDesire/ - it installs the mod and Reloaded II, extracts the game
-files the mod reads from your own copy of the game, and updates the mod later. Its README and the page say how far the mod has been
-played, the keys, and what to expect. Reports and questions: the Heavenay Discord, linked from the page, or this repository's issues.
+下载 [Windows 在线安装器](https://github.com/kirakira23333/unseen-desire/releases/latest/download/Unseen-Desire-Installer.exe)，
+退出游戏后运行。以后用同一个安装器更新。Mod 的启动检查和菜单里的手动检查都读取[本仓库的最新发行版](https://github.com/kirakira23333/unseen-desire/releases/latest)。
+
+Run the [online installer](https://github.com/kirakira23333/unseen-desire/releases/latest/download/Unseen-Desire-Installer.exe)
+with the game closed. It downloads this fork's latest release, installs Reloaded II if needed and extracts data from
+your copy of the game. Run it again to update. This fork ships the public navigation and interaction sounds and
+keeps an existing sounds.pak on update.
 
 ## This repository
 

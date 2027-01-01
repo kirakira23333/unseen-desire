@@ -11745,14 +11745,14 @@ menu.about.website	JP	3013116a	ウェブサイト
 menu.about.website	KR	3013116a	웹사이트
 menu.about.website	SC	3013116a	网站
 menu.about.website	TC	3013116a	網站
-menu.about.website_text	FR	6d9df09e	heavenay.com/unseenDesire. Appuyez sur Entrée pour copier le lien.
-menu.about.website_text	IT	6d9df09e	heavenay.com/unseenDesire. Premi Invio per copiare il link.
-menu.about.website_text	DE	6d9df09e	heavenay.com/unseenDesire. Drücke Eingabe, um den Link zu kopieren.
-menu.about.website_text	ES	6d9df09e	heavenay.com/unseenDesire. Pulsa Intro para copiar el enlace.
-menu.about.website_text	JP	6d9df09e	heavenay.com/unseenDesire。Enterでリンクをコピーします。
-menu.about.website_text	KR	6d9df09e	heavenay.com/unseenDesire. Enter를 누르면 링크를 복사합니다.
-menu.about.website_text	SC	6d9df09e	heavenay.com/unseenDesire。按回车复制链接。
-menu.about.website_text	TC	6d9df09e	heavenay.com/unseenDesire。按Enter複製連結。
+menu.about.website_text	FR	170bb0c3	{s1}. Appuyez sur Entrée pour copier le lien.
+menu.about.website_text	IT	170bb0c3	{s1}. Premi Invio per copiare il link.
+menu.about.website_text	DE	170bb0c3	{s1}. Drücke Eingabe, um den Link zu kopieren.
+menu.about.website_text	ES	170bb0c3	{s1}. Pulsa Intro para copiar el enlace.
+menu.about.website_text	JP	170bb0c3	{s1}。Enterでリンクをコピーします。
+menu.about.website_text	KR	170bb0c3	{s1}. Enter를 누르면 링크를 복사합니다.
+menu.about.website_text	SC	170bb0c3	{s1}。按回车复制链接。
+menu.about.website_text	TC	170bb0c3	{s1}。按Enter複製連結。
 menu.checked	FR	21114ec6	coché
 menu.checked	IT	21114ec6	attivo
 menu.checked	DE	21114ec6	aktiviert

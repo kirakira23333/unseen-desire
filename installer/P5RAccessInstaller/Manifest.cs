@@ -1,11 +1,12 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using p5r.accessibility;
 
 namespace P5RAccessInstaller;
 
-/// <summary>One file of a release: its path from the package root ("Mods/p5r.accessibility/p5r.accessibility.dll"), size and
-/// SHA-256. The file itself lives at <c>files/&lt;sha256&gt;</c> beside the manifest, so an update fetches only what changed.</summary>
+/// <summary>One file in the release archive, identified by its path under Mods.</summary>
 public sealed record ManifestFile(
     [property: JsonPropertyName("path")] string Path,
     [property: JsonPropertyName("size")] long Size,
@@ -20,7 +21,8 @@ public sealed record Manifest(
     [property: JsonPropertyName("reloadedVersion")] string ReloadedVersion,
     [property: JsonPropertyName("reloadedSha256")] string? ReloadedSha256,
     [property: JsonPropertyName("mods")] IReadOnlyDictionary<string, string>? Mods,
-    [property: JsonPropertyName("files")] IReadOnlyList<ManifestFile> Files)
+    [property: JsonPropertyName("files")] IReadOnlyList<ManifestFile> Files,
+    [property: JsonPropertyName("packageSize")] long PackageSize = 0)
 {
     static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
@@ -60,31 +62,18 @@ public sealed record Manifest(
     }
 }
 
-/// <summary>Where a release comes from: heavenay.com, or a local folder laid out the same way (testing before an upload).</summary>
-public sealed class ReleaseSource
+/// <summary>Read the current manifest, then download the archive pinned to that release.</summary>
+public sealed class ReleaseSource(string root, HttpClient http)
 {
-    readonly string _root;
-    readonly string? _mirror;
-    readonly HttpClient _http;
-
-    /// <param name="mirror">The same files elsewhere, tried first for each file (the hash decides; the root when it fails).</param>
-    public ReleaseSource(string root, HttpClient http, string? mirror = null)
-    {
-        _root = root.EndsWith('/') || root.EndsWith('\\') ? root : root + "/";
-        _http = http;
-        _mirror = mirror;
-    }
-
+    readonly string _root = root.TrimEnd('/', '\\') + "/";
     bool IsLocal => !_root.StartsWith("http", StringComparison.OrdinalIgnoreCase);
     public string Describe => IsLocal ? "a local folder" : new Uri(_root).Host;
 
-    /// <summary>The release's list; a server that does not answer in 30 s counts as unreachable (the window must not hang).</summary>
-    public Task<Manifest> ManifestAsync(CancellationToken ct) => ListAsync(Product.ManifestFile, ct);
+    public Task<Manifest> ManifestAsync(CancellationToken ct) => ListAsync(ReleaseFeed.Stable, ct);
 
-    /// <summary>The Testing version's list; null when there is none or it cannot be read: only Stable is offered then.</summary>
     public async Task<Manifest?> TestingAsync(CancellationToken ct)
     {
-        try { return await ListAsync(Product.TestingManifestFile, ct); }
+        try { return await ListAsync(ReleaseFeed.Testing, ct); }
         catch (Exception) when (!ct.IsCancellationRequested) { return null; }
     }
 
@@ -93,64 +82,28 @@ public sealed class ReleaseSource
         if (IsLocal) return Manifest.Parse(await File.ReadAllTextAsync(Path.Combine(_root, file), ct));
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(30));
-        return Manifest.Parse(await _http.GetStringAsync(_root + file, cts.Token));
+        var release = Manifest.Parse(await http.GetStringAsync(_root + file, cts.Token));
+        if (release.PackageSize <= 0) throw new InvalidDataException("The release is missing the download size.");
+        return release;
     }
 
-    /// <summary>Copies the file with this hash to <paramref name="dest"/>, checking the hash on arrival; nothing is left behind when it
-    /// fails. The mirror first when there is one; any failure there (missing, damaged, unreachable) tries the root.</summary>
-    public async Task FetchAsync(ManifestFile f, string dest, CancellationToken ct)
+    public async Task<ZipArchive> OpenPackageAsync(Manifest release, IUserInteraction ui, CancellationToken ct)
     {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(dest)!);
-        if (_mirror != null && !IsLocal && !_mirrorOff)
+        if (IsLocal) return ZipFile.OpenRead(Path.Combine(_root, Product.Package));
+        string source = _root == ReleaseFeed.Latest
+            ? $"{ReleaseFeed.Releases}/download/v{release.Version}/" : _root;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromMinutes(10));
+        using var stream = await http.GetStreamAsync(source + Product.Package, timeout.Token);
+        var zip = new MemoryStream((int)release.PackageSize);
+        byte[] buffer = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(buffer, timeout.Token)) > 0)
         {
-            try
-            {
-                await FetchFromAsync(_mirror, f, dest, ct, TimeSpan.FromMinutes(2));
-                Interlocked.Exchange(ref _mirrorFails, 0);
-                return;
-            }
-            catch (Exception) when (!ct.IsCancellationRequested)
-            {
-                // a mirror that keeps failing (blocked, unreachable) is left for the rest of the run: each try would cost a
-                // timeout per file (review, 2026-10-30)
-                if (Interlocked.Increment(ref _mirrorFails) >= MirrorFailsToStop) _mirrorOff = true;
-            }
+            zip.Write(buffer, 0, read);
+            ui.Progress("Downloading the mod", (int)(zip.Length * 100 / release.PackageSize));
         }
-        await FetchFromAsync(_root, f, dest, ct, TimeSpan.FromMinutes(10));
-    }
-
-    const int MirrorFailsToStop = 8;   // one per download running at once
-    volatile bool _mirrorOff;
-    int _mirrorFails;
-
-    /// <param name="limit">The whole file's time, the body included (HttpClient.Timeout stops at the headers with ResponseHeadersRead:
-    /// a server that stalls after them held the download forever; review, 2026-10-30).</param>
-    async Task FetchFromAsync(string root, ManifestFile f, string dest, CancellationToken ct, TimeSpan limit)
-    {
-        string tmp = dest + ".download";
-        try
-        {
-            if (IsLocal) File.Copy(Path.Combine(root, "files", f.Sha256), tmp, true);
-            else
-            {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                cts.CancelAfter(limit);
-                using var r = await _http.GetAsync(root + "files/" + f.Sha256, HttpCompletionOption.ResponseHeadersRead, cts.Token);
-                r.EnsureSuccessStatusCode();
-                await using (var o = File.Create(tmp)) await r.Content.CopyToAsync(o, cts.Token);
-            }
-            if (Manifest.Sha256Of(tmp) != f.Sha256) throw new InvalidDataException($"{f.Path} arrived damaged; run the installer again.");
-            File.Move(tmp, dest, true);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            try { File.Delete(tmp); } catch (Exception) { }
-            throw new TimeoutException($"{f.Path} took too long to download; run the installer again.");
-        }
-        catch
-        {
-            try { File.Delete(tmp); } catch (Exception) { }
-            throw;
-        }
+        zip.Position = 0;
+        return new ZipArchive(zip, ZipArchiveMode.Read);
     }
 }

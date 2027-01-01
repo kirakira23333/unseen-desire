@@ -10,7 +10,8 @@ itself, wall sounds, the Third Eye's colours, and a map you can move through.
 Installing
 ----------
 
-1. Download "{NAME} Installer.exe" from heavenay.com and open it. Persona 5 Royal must be closed.
+1. Close Persona 5 Royal and open Unseen-Desire-Installer.exe from
+   https://github.com/kirakira23333/unseen-desire/releases/latest
 2. Choose how to install:
    - With Reloaded II, recommended if you want to use more mods with the game. Reloaded II is the mod loader every Persona 5
      Royal mod uses; it goes into the folder you choose, and a "Reloaded II" shortcut in the Start menu opens it to add mods.
@@ -24,10 +25,8 @@ Installing
 5. When it is done, start the game with the "Persona 5 Royal - Unseen Desire" shortcut on your Desktop or in
    the Start menu.
 
-Updating: open "{NAME} Installer.exe" again, the one you downloaded or a new copy from heavenay.com. Only the files that
-changed are downloaded; your settings and the
-extracted game data stay as they are. While a Testing version is up, the installer also asks which version you want: Stable, or
-Testing with the newest fixes and maybe new bugs. Open it again and choose the other one to switch.
+To update, run Unseen-Desire-Installer.exe again. It downloads the Mod archive when needed and replaces only
+missing or changed files. Your settings and extracted game data stay in place.
 
 The zip, for a manual install (you already use Reloaded II, or prefer to do it by hand):
 1. Copy every folder inside the zip's Mods folder into Reloaded II's Mods folder.
@@ -69,7 +68,7 @@ Licence
 -------
 
 {NAME} is free software under the GNU General Public License, version 3 (LICENSE). Its source code is on GitHub:
-https://github.com/AquaRose7/unseen-desire
+https://github.com/kirakira23333/unseen-desire
 
 {NAME} is a fan-made accessibility tool. It is not made or endorsed by Atlus or SEGA. Persona 5 Royal is their game: you need
 your own copy.

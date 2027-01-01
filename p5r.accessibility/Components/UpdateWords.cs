@@ -2,7 +2,7 @@ namespace p5r.accessibility.Components;
 
 /// <summary>
 /// What the mod menu's CHECK FOR UPDATES says (Haru, 2026-12-05): the installed version against the site's two lists, Stable
-/// (manifest.json) and Testing (testing/manifest.json; none, or older than Stable after a promote, = no Testing version). Pure: tested in
+/// (manifest.json) and Testing (testing.json, if newer than Stable). Pure: tested in
 /// modtests (UpdateWordsTests); <see cref="UpdateCheck"/> fetches the lists.
 /// </summary>
 internal static class UpdateWords

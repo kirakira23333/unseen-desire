@@ -1,10 +1,10 @@
+using System.IO.Compression;
 using System.Text.Json;
 
 namespace P5RAccessInstaller;
 
 /// <summary>
-/// Brings the installed mod folders to a release, FILE BY FILE (Haru, 2026-10-29: "only check the updated files when updating so
-/// not all the files will get changed"): a file is downloaded only when it is missing or its SHA-256 differs.
+/// Downloads the release archive when needed and installs only missing or changed files.
 ///   · OUR mod's folder is always brought to the release.
 ///   · A DEPENDENCY's folder (p5rpc.modloader, p5rpc.lib, the file emulators … shipped with the release) is left alone when the
 ///     player has a NEWER version of it (its ModConfig.json's ModVersion against the release's) — other mods may need it
@@ -61,7 +61,7 @@ public sealed class PackageSync
         catch (Exception) { return null; }
     }
 
-    /// <summary>The files to download (missing, or of another size or hash — every one with <paramref name="force"/>, a reinstall),
+    /// <summary>The files to install (missing, or of another size or hash — every one with <paramref name="force"/>, a reinstall),
     /// and the dependency folders kept because the player's copy is newer (folder, its version).</summary>
     public (List<(ManifestFile File, string Dest)> Todo, List<(string Folder, string Version)> KeptNewer) Plan(Manifest release, string modsDir, bool force = false)
     {
@@ -91,18 +91,26 @@ public sealed class PackageSync
 
     public async Task<int> ApplyAsync(Manifest release, string modsDir, List<(ManifestFile File, string Dest)> todo, CancellationToken ct)
     {
-        // eight at once: thousands of small files, each one a round trip (one after another took minutes, release day 2026-10-30)
-        long total = Math.Max(1, todo.Sum(t => t.File.Size)), done = 0;
-        var report = new object();
-        await Parallel.ForEachAsync(todo, new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = ct }, async (t, token) =>
+        if (todo.Count > 0)
         {
-            await _source.FetchAsync(t.File, t.Dest, token);
-            lock (report)
+            using var zip = await _source.OpenPackageAsync(release, _ui, ct);
+            int done = 0;
+            foreach (var (file, dest) in todo)
             {
-                done += t.File.Size;
-                _ui.Progress("Downloading the mod's files", (int)(done * 100 / total));
+                ct.ThrowIfCancellationRequested();
+                var entry = zip.GetEntry(file.Path) ?? throw new InvalidDataException($"Missing file in the release: {file.Path}");
+                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                string tmp = dest + ".download";
+                try
+                {
+                    entry.ExtractToFile(tmp, overwrite: true);
+                    if (Manifest.Sha256Of(tmp) != file.Sha256) throw new InvalidDataException($"{file.Path} arrived damaged. Run the installer again.");
+                    File.Move(tmp, dest, true);
+                }
+                finally { File.Delete(tmp); }
+                _ui.Progress("Installing the mod's files", ++done * 100 / todo.Count);
             }
-        });
+        }
         int removed = RemoveStale(release, modsDir);
         Directory.CreateDirectory(Path.Combine(modsDir, Product.ModId));
         string list = Path.Combine(modsDir, Product.ModId, InstalledList);
@@ -118,6 +126,7 @@ public sealed class PackageSync
         var old = Installed(modsDir);
         if (old == null) return 0;
         var keep = new HashSet<string>(release.Files.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
+        keep.Add($"Mods/{Product.ModId}/sounds.pak");
         string ourRoot = Path.GetFullPath(Path.Combine(modsDir, Product.ModId));
         int n = 0;
         foreach (var f in old.Files)
