@@ -251,15 +251,19 @@ internal unsafe class SaveLoadMenu
     /// long (play time, difficulty) — the empty ones left out; one group "empty" or "unreadable data". The spoken line is them all.</summary>
     private static List<List<string>> Groups(byte* info, int state)
     {
-        // the mod's words in the game's language (authored, ScreenWords "mod.*"; the date as GameCalendar's - review's live check,
-        // 2026-12-11); the record's own text (time of day, place, difficulty) is the save's, as its card draws it
         if (state == 0) return new() { new() { ScreenWords.Get("mod.empty", "empty") } };
         if (state != 1) return new() { new() { ScreenWords.Get("mod.unreadable", "unreadable data") } };
 
         var when = new List<string>(2);
         string month = Str(info, OffMonth, 4), day = Str(info, OffDay, 4), weekday = Str(info, OffWeekday, 8);
         int w = Array.IndexOf(WeekdayOrder, weekday.Length >= 3 ? weekday[..3] : weekday);
-        if (int.TryParse(month, out int m) && m is >= 1 and <= 12 && int.TryParse(day, out int d) && w >= 0)
+        if (GameLanguage.Code is "SC" or "TC")
+        {
+            // Chinese slot cards show the numeric date followed by the weekday as stored.
+            string date = month.Length > 0 && day.Length > 0 ? $"{month}/{day}" : month + day;
+            Add(when, $"{date} {weekday}".Trim());
+        }
+        else if (int.TryParse(month, out int m) && m is >= 1 and <= 12 && int.TryParse(day, out int d) && w >= 0)
             when.Add(ScreenWords.Date(w, d, m, Weekdays[WeekdayOrder[w]], Months[m - 1]));
         else
         {
