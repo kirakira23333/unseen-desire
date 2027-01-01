@@ -4510,6 +4510,8 @@ coop.rank	FR	Rang
 coop.rank	IT	Rango
 coop.rank	DE	Rang
 coop.rank	ES	Nivel
+coop.rank	SC	RANK
+coop.rank	TC	RANK
 coop.nextability	FR	Capacité suiv.
 coop.nextability	IT	Pross. abilità
 coop.nextability	DE	Nächste Fähigkeit
