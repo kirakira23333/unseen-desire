@@ -7305,6 +7305,14 @@ ps.will_change_red	JP	d2f07ecb	赤字、変化する
 ps.will_change_red	KR	d2f07ecb	빨간색, 변화함
 ps.will_change_red	SC	d2f07ecb	红字，将会变化
 ps.will_change_red	TC	d2f07ecb	紅字，將會變化
+affinity.notes	FR	42ac0b1c	Notes d’affinité, plus {s1}
+affinity.notes	IT	42ac0b1c	Note di affinità, più {s1}
+affinity.notes	DE	42ac0b1c	Sympathienoten, plus {s1}
+affinity.notes	ES	42ac0b1c	Notas de afinidad, más {s1}
+affinity.notes	JP	42ac0b1c	好感度の音符が{s1}個増加
+affinity.notes	KR	42ac0b1c	호감도 음표 {s1}개 증가
+affinity.notes	SC	42ac0b1c	音符点数加 {s1}
+affinity.notes	TC	42ac0b1c	音符點數加 {s1}
 stat.n	FR	7ff92879	Stat {s1}
 stat.n	IT	7ff92879	Statistica {s1}
 stat.n	DE	7ff92879	Wert {s1}

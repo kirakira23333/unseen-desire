@@ -27,6 +27,7 @@ public class Mod : ModBase // <= Do not Remove.
     private IP5RLib? _p5rLib;
     private SequenceTracker? _sequenceTracker;   // rooted (event subscriptions)
     private DialogueReader? _dialogueReader;     // rooted (hook delegate)
+    private AffinityNotes? _affinityNotes;       // rooted (hook delegate)
     private SelectionCursor? _selectionCursor;   // rooted (poll thread)
     private TitleMenu? _titleMenu;               // rooted (poll thread)
     private ConfigMenu? _configMenu;             // rooted (poll thread)
@@ -307,6 +308,12 @@ public class Mod : ModBase // <= Do not Remove.
         {
             try { _dialogueReader = new DialogueReader(_hooks); }
             catch (Exception ex) { LogError($"[Dialogue] hook install FAILED: {ex.GetType().Name}: {ex.Message}"); }
+
+            SigScan(AffinityNotes.DrawSignature, "AffinityNotes.Draw", address =>
+            {
+                try { _affinityNotes = new AffinityNotes(_hooks, address); }
+                catch (Exception ex) { LogError("[AffinityNotes] hook install failed", ex); }
+            });
         }
 
         // Choice-cursor watcher (read-only poll). Diagnostic pass: identifies which context
