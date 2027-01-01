@@ -21,7 +21,7 @@ $output = Join-Path $PSScriptRoot 'release\本地成品'
 if ($Install) {
     if (Get-Process -Name P5R -ErrorAction SilentlyContinue) { throw '请先保存并退出 P5R。' }
     $destination = Join-Path $Mods $config.ModId
-    Copy-Item -LiteralPath "$output\$dll", "$output\mod_words.txt" -Destination $destination -Force
+    Copy-Item -LiteralPath "$output\$dll", "$output\mod_words.txt", "$output\screen_words.txt" -Destination $destination -Force
     Write-Host "已安装 $destination"
     return
 }
@@ -45,6 +45,6 @@ dotnet run --project $tool -c Release -p:NuGetAudit=false -- $official "$stage\$
 if ($LASTEXITCODE) { throw '合并或检查 DLL 失败。' }
 
 [void][IO.Directory]::CreateDirectory($output)
-Copy-Item -LiteralPath "$stage\mod_words.txt" -Destination $output -Force
+Copy-Item -LiteralPath "$stage\mod_words.txt", "$stage\screen_words.txt" -Destination $output -Force
 Move-Item -LiteralPath "$stage\merged.dll" -Destination "$output\$dll" -Force
 Write-Host "编译完成 $output"

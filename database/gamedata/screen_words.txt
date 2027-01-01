@@ -419,16 +419,16 @@ camp.yes	DE	Ja
 camp.yes	ES	Sí
 camp.yes	JP	はい
 camp.yes	KR	네
-camp.yes	SC	是
-camp.yes	TC	是
+camp.yes	SC	Yes 是
+camp.yes	TC	Yes 是
 camp.no	FR	Non
 camp.no	IT	No
 camp.no	DE	Nein
 camp.no	ES	No
 camp.no	JP	いいえ
 camp.no	KR	아니오
-camp.no	SC	否
-camp.no	TC	否
+camp.no	SC	No 否
+camp.no	TC	No 否
 
 # the camp's System list (INIT\P5CAMP_00SPD.SPD: names 446 421 423 660 422, helps 447 425 426 659 427; in the Den 1015 / 1013) - CampSystemMenu
 system.name.0	FR	Didacticiel
