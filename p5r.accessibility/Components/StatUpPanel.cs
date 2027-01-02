@@ -52,7 +52,7 @@ internal unsafe class StatUpPanel
 
     private void Poll()
     {
-        byte* w = stackalloc byte[0x30];
+        byte* w = stackalloc byte[0xAE];
         nint spokenWork = 0;
 
         while (true)
@@ -63,13 +63,26 @@ internal unsafe class StatUpPanel
                 if (!GameHasFocus()) continue;
 
                 nint work = TaskRegistry.WorkOf(TaskRegistry.FindNode(TaskName, PanelFunction));
-                if (work == 0 || !TryReadRaw(work, w, 0x30)) { spokenWork = 0; MenuPanel.Clear(this); continue; }
-                if (*(int*)(w + 0x08) != StateShowing) { MenuPanel.Clear(this); continue; }   // "Next" pressed: the star goes, and its rows
+                bool chinese = GameLanguage.IsChinese;
+                if (work == 0 || !TryReadRaw(work, w, chinese ? 0xAE : 0x30)) { spokenWork = 0; MenuPanel.Clear(this); continue; }
+                int stage = *(int*)(w + 8);
+                if (stage < 4 || stage >= 7) spokenWork = 0;
+                if (chinese ? stage is not (4 or 5) || *(int*)(w + 0x3C) != 99 || w[0xAC] == 0 || w[0xAD] == 0
+                            : stage != StateShowing) { MenuPanel.Clear(this); continue; }
                 if (work == spokenWork) continue;
-                spokenWork = work;
 
                 short* before = (short*)(w + 0x0C), after = (short*)(w + 0x16), gained = (short*)(w + 0x20);
                 bool pointUp = (*(uint*)w & 1) != 0;
+                if (chinese)
+                {
+                    var stats = ChineseRows(before, after, pointUp ? gained : null);
+                    if (stats.Count != DrawOrder.Length) continue;
+                    spokenWork = work;
+                    MenuPanel.Set(this, $"stat.up.{work:X}", stats);
+                    Speech.SayAsync(string.Join("。", stats.Select(row => row.Text)));
+                    continue;
+                }
+                spokenWork = work;
                 var (starStat, stars) = Stars();
                 var head = new List<string>();
                 for (int s = 0; s < 5; s++)
@@ -113,6 +126,24 @@ internal unsafe class StatUpPanel
                 Thread.Sleep(1000);
             }
         }
+    }
+
+    private static List<Battle.PanelCursor.Row> ChineseRows(short* before, short* after, short* gained)
+    {
+        var current = new List<Battle.PanelCursor.Row>();
+        var others = new List<Battle.PanelCursor.Row>();
+        foreach (int s in DrawOrder)
+        {
+            if (SocialStats.Progress(s) is not { } stat || SocialStats.Name(s) is not { } name) continue;
+            bool changed = after[s] > before[s] || (gained != null && gained[s] > 0);
+            if (changed) name = ModWords.Fill("stat.current", "Current {s1}", ("s1", name));
+            var items = new List<string> { name, stat.Rank == 5 ? ScreenWords.Get("stat.max", "MAX") : stat.Rank.ToString() };
+            if (stat.Title != null) items.Add(stat.Title);
+            if (stat.Rank < 5) items.Add($"{stat.Points}/{stat.Next}");
+            (changed ? current : others).Add(new(string.Join("，", items), items));
+        }
+        current.AddRange(others);
+        return current;
     }
 
     /// <summary>The stat whose icon drew stars and how many (1 - 3); (-1, 0) when no gain task runs.</summary>

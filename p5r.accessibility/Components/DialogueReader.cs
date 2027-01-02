@@ -342,7 +342,13 @@ internal unsafe class DialogueReader
                     }
                     if (item.inline != null && item.context != 0) _inline = (item.context, record, item.inline);
                     else if (_inline.Name != null && (_inline.Context != item.context || _inline.Record != record)) _inline = default;
+                    bool trivia = IsTrivia(item.context);
                     string? speaker = _inline.Name ?? ResolveSpeaker(item.bmd, item.context);
+                    if (trivia)
+                    {
+                        string heading = ScreenWords.Get("dialogue.trivia", "Trivia");
+                        speaker = speaker == null ? heading : $"{heading}，{speaker}";
+                    }
 
                     // Continuation rule (as P4G does it): while the SAME speaker keeps
                     // talking, announce the name once and then read only the text — they
@@ -353,7 +359,7 @@ internal unsafe class DialogueReader
                     // same speaker, still inside the same message context. Re-triggering an
                     // interaction opens a new context, so the name comes back on its own —
                     // no timer needed.
-                    bool sameSpeaker = speaker != null && speaker == _lastSpeaker
+                    bool sameSpeaker = !trivia && speaker != null && speaker == _lastSpeaker
                                        && item.context == _lastContextSeen
                                        && item.bmd == _lastBmd && item.mode == 1;
 
@@ -545,8 +551,29 @@ internal unsafe class DialogueReader
         return sb.Length > 0 ? sb.ToString() : null;
     }
 
+    private nint _triviaWindow, _triviaTitle;
+
+    // TRIVIA_WIN.SPD uses sprite 1 for title types 2 and 3, sprite 2 for system messages.
+    private bool IsTrivia(nint context)
+    {
+        int style = 0, title = 0;
+        nint window = 0;
+        return Native.GameLanguage.IsChinese && context != 0 && _triviaWindow != 0
+            && TryReadRaw(context + 0x1C, &style, 4) && style == 1
+            && TryReadRaw(context + 0x388, &window, 8) && window == _triviaWindow
+            && TryReadRaw(_triviaTitle, &title, 4) && title is 2 or 3;
+    }
+
+    private void SetTriviaWindow(nint address)
+    {
+        _triviaWindow = address + 6 + *(int*)(address + 2);
+        _triviaTitle = address + 13 + *(int*)(address + 9);
+    }
+
     internal DialogueReader(IReloadedHooks hooks)
     {
+        SigScan("8B 05 ?? ?? ?? ?? 48 8D 35 ?? ?? ?? ?? F3 0F 10 35 ?? ?? ?? ?? 0F 57 FF A8 02", "Trivia.Title", SetTriviaWindow);
+
         // Shift + / anywhere: in the field, in a battle, with the map cursor open
         foreach (bool battle in new[] { false, true })
             Input.Hotkeys.Register("dialogue reader", Input.Hotkeys.VkSlash, ToggleReader, shift: true, battle: battle,

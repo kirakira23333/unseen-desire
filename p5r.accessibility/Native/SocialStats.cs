@@ -23,8 +23,10 @@ internal static unsafe class SocialStats
     /// <summary>"Knowledge", "Charm"… — the game's own name for a stat.</summary>
     internal static string? Name(int stat) => (uint)stat < 5 ? FtdTable.Text(NameTable, (uint)stat, 0x14) : null;
 
-    /// <summary>(rank 1..5, title) for a stat, or null.</summary>
     internal static (int Rank, string? Title)? Get(int stat)
+        => Progress(stat) is { } p ? (p.Rank, p.Title) : null;
+
+    internal static (int Rank, string? Title, int Points, int Next)? Progress(int stat)
     {
         if ((uint)stat >= 5) return null;
         short points = 0;
@@ -41,7 +43,7 @@ internal static unsafe class SocialStats
             total += step[i];
             if (points < total) { rank = i + 1; break; }
         }
-        return (rank, Title(stat, rank));
+        return (rank, Title(stat, rank), points, total);
     }
 
     /// <summary>A stat's rank TITLE ("Oblivious" …), rank 1..5, or null.</summary>
@@ -54,6 +56,6 @@ internal static unsafe class SocialStats
         if (!TryReadRaw(titles + (stat * 5 + rank - 1) * 0x14, buf, 0x14)) return null;
         int len = 0;
         while (len < 0x14 && buf[len] != 0) len++;
-        return len == 0 ? null : System.Text.Encoding.UTF8.GetString(buf, len);
+        return len == 0 ? null : GameText.Decode(new ReadOnlySpan<byte>(buf, len)).Trim();
     }
 }

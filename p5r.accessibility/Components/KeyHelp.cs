@@ -71,7 +71,12 @@ internal sealed class KeyHelp
         ["fishing.aim"] = new[] { K(ModWords.Get("kh.cast", "Cast"), Confirm), K(ModWords.Get("kh.quit", "Quit"), Cancel), K(ModWords.Get("kh.turn_the_arrow", "Turn the arrow"), MoveLeft, MoveRight) },
         ["fishing.reel"] = new[] { K(ModWords.Get("kh.fight", "Fight"), MoveLeft, MoveRight), K(ModWords.Get("kh.pull", "Pull"), Confirm) },
         ["darts"] = new[] { K(ModWords.Get("kh.challenge_guide", "Challenge Guide"), PageLeft), K(ModWords.Get("kh.score_guide", "Score Guide"), Details), K(ModWords.Get("kh.reset", "Reset"), Menu), K(ModWords.Get("kh.hold_to_aim", "Hold to aim"), Dash) },
-        ["crossword"] = new[] { K(ModWords.Get("kh.erase", "Erase"), Details), K(ModWords.Get("kh.redo", "Redo"), Menu), K(ModWords.Get("kh.quit", "Quit"), Cancel), K(ModWords.Get("kh.confirm", "Confirm"), Confirm) },
+        ["crossword"] = new[] {
+            K(ScreenWords.Get("crossword.erase", ModWords.Get("kh.erase", "Erase")), Details),
+            K(ScreenWords.Get("crossword.redo", ModWords.Get("kh.redo", "Redo")), Menu),
+            K(ScreenWords.Get("crossword.quit", ModWords.Get("kh.quit", "Quit")), Cancel),
+            K(ScreenWords.Get("crossword.confirm", ModWords.Get("kh.confirm", "Confirm")), Confirm)
+        },
         ["tycoon"] = new[] { K(ModWords.Get("kh.select_card", "Select Card"), Confirm), K(ModWords.Get("kh.retract", "Retract"), Cancel) },
         // shops and menus: the ordinary shops, Jose, the vintage shop, the job listings, the work desk (its Palace / Battle tabs on Q / E), the Den
         ["shop"] = new[] { K(ModWords.Get("kh.back", "Back"), Cancel), K(ModWords.Get("kh.confirm", "Confirm"), Confirm) },
@@ -177,7 +182,18 @@ internal sealed class KeyHelp
                  ModWords.Get("kh.map_screen_pad", "Map screen keys. The right stick moves the cursor a square; LT and the right stick, through the nearest door. Y, zoom. RT and A, where it is. LT and X, the square again. LT and the left stick click, the bookmark. LT and A, back to you. B, close.")));
         var bar = Bars.TryGetValue(screen, out var b) ? b : new[] { K(ModWords.Get("kh.confirm", "Confirm"), Confirm), K(ModWords.Get("kh.back", "Back"), Cancel) };
         static string Of(int action) => KeyBindings.Keys(action) ?? ModWords.Get("kh.not_bound", "not bound");
-        string keys = string.Join(" ", bar.Select(e => $"{e.Label}, {(e.Also >= 0 ? $"{Of(e.Action)}{ModWords.Get("nav.fn.and", " and ")}{Of(e.Also)}" : Of(e.Action))}."));
+        string keys;
+        if (screen == "crossword" && GameLanguage.IsChinese)
+        {
+            keys = string.Join("，", bar.Select(e =>
+            {
+                string label = e.Action == Cancel && Crossword.Choosing ? ScreenWords.Get("crossword.back", "Back") : e.Label;
+                return $"{KeyBindings.PromptKey(e.Action)} {label}";
+            })) + "。";
+            if (!KeyBindings.PadInUse)
+                keys += Input.KeyLayout.Say(ModWords.Get("cross.repeat", "<F> reads the question and your entries."));
+        }
+        else keys = string.Join(" ", bar.Select(e => $"{e.Label}, {(e.Also >= 0 ? $"{Of(e.Action)}{ModWords.Get("nav.fn.and", " and ")}{Of(e.Also)}" : Of(e.Action))}."));
         // then the mod's own keys there (Haru, 2026-11-25: "add the mod keys in those menus after the game keys"): a screen's own (darts), else the
         // rows wherever the mod offers them
         if (ModKeys.TryGetValue(screen, out var mine)) return $"{keys} {Device(mine)}";

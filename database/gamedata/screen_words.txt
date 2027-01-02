@@ -2917,9 +2917,23 @@ crossword.question	KR	제{0}문
 crossword.down	SC	纵
 crossword.across	SC	横
 crossword.question	SC	第{0}题
+crossword.erase	SC	删除一字
+crossword.redo	SC	重新挑战
+crossword.back	SC	返回
+crossword.quit	SC	放弃
+crossword.confirm	SC	决定
+dialogue.trivia	SC	小知识
+stat.max	SC	MAX
 crossword.down	TC	縱
-crossword.across	TC	横
+crossword.across	TC	橫
 crossword.question	TC	第{0}題
+crossword.erase	TC	刪除一字
+crossword.redo	TC	重新挑戰
+crossword.back	TC	返回
+crossword.quit	TC	放棄
+crossword.confirm	TC	決定
+dialogue.trivia	TC	小知識
+stat.max	TC	MAX
 
 # the tactics (the EXE's own table, six a language, file 0x1888238 on; RE 153) - CampStats, BattleOrder
 tactic.0	FR	Agir librement

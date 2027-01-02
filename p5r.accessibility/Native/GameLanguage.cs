@@ -36,6 +36,7 @@ internal static class GameLanguage
     internal static string Code => _code;
 
     internal static bool IsEnglish => _code == "EN";   // lang: id
+    internal static bool IsChinese => _code is "SC" or "TC";
 
     /// <summary>The font table of <see cref="Code"/> (a file stem in charsets).</summary>
     internal static string FontTable => FontTableOf(_code);

@@ -11143,16 +11143,16 @@ cross.letters_left	DE	13c9ac11	Übrige Buchstaben: {s1}.
 cross.letters_left	ES	13c9ac11	Letras restantes: {s1}.
 cross.letters_left	JP	13c9ac11	残りの文字：{s1}。
 cross.letters_left	KR	13c9ac11	남은 글자: {s1}.
-cross.letters_left	SC	13c9ac11	剩余字母：{s1}。
-cross.letters_left	TC	13c9ac11	剩餘字母：{s1}。
+cross.letters_left	SC	13c9ac11	剩余候选字：{s1}。
+cross.letters_left	TC	13c9ac11	剩餘候選字：{s1}。
 cross.no_letters_left	FR	cb36011e	Plus de lettres.
 cross.no_letters_left	IT	cb36011e	Nessuna lettera rimasta.
 cross.no_letters_left	DE	cb36011e	Keine Buchstaben übrig.
 cross.no_letters_left	ES	cb36011e	No quedan letras.
 cross.no_letters_left	JP	cb36011e	残りの文字なし。
 cross.no_letters_left	KR	cb36011e	남은 글자 없음.
-cross.no_letters_left	SC	cb36011e	没有剩余字母。
-cross.no_letters_left	TC	cb36011e	沒有剩餘字母。
+cross.no_letters_left	SC	cb36011e	没有剩余候选字。
+cross.no_letters_left	TC	cb36011e	沒有剩餘候選字。
 cross.no_square	FR	c667f789	Pas de case.
 cross.no_square	IT	c667f789	Nessuna casella.
 cross.no_square	DE	c667f789	Kein Feld.
@@ -11183,8 +11183,24 @@ cross.used	DE	622c26f4	, benutzt
 cross.used	ES	622c26f4	, usada
 cross.used	JP	622c26f4	、使用済み
 cross.used	KR	622c26f4	, 사용됨
-cross.used	SC	622c26f4	，已使用
-cross.used	TC	622c26f4	，已使用
+cross.used	SC	622c26f4	，已选过
+cross.used	TC	622c26f4	，已選過
+cross.main_cell	SC	f18565e7	当前第 {s1} 格，共 {s2} 格
+cross.main_cell	TC	f18565e7	當前第 {s1} 格，共 {s2} 格
+cross.coord	SC	193590de	当前第 {s1} 行，第 {s2} 列
+cross.coord	TC	193590de	當前第 {s1} 行，第 {s2} 列
+cross.fixed	SC	d46568ba	固定字
+cross.fixed	TC	d46568ba	固定字
+cross.filled	SC	b33e6d7f	已填：{s1}
+cross.filled	TC	b33e6d7f	已填：{s1}
+cross.selected	SC	7f1c3a2d	当前选字：{s1}
+cross.selected	TC	7f1c3a2d	當前選字：{s1}
+cross.question	SC	1a7b587e	{s1}：{s2}。当前填字：{s3}
+cross.question	TC	1a7b587e	{s1}：{s2}。當前填字：{s3}
+cross.repeat	SC	0b19d7a9	<F> 朗读题目与填写情况。
+cross.repeat	TC	0b19d7a9	<F> 朗讀題目與填寫情況。
+stat.current	SC	be1300c6	当前{s1}
+stat.current	TC	be1300c6	當前{s1}
 den.a_decor	FR	409e0545	une décoration
 den.a_decor	IT	409e0545	una decorazione
 den.a_decor	DE	409e0545	eine Dekoration
