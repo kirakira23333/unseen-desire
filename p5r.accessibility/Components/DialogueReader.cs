@@ -342,13 +342,9 @@ internal unsafe class DialogueReader
                     }
                     if (item.inline != null && item.context != 0) _inline = (item.context, record, item.inline);
                     else if (_inline.Name != null && (_inline.Context != item.context || _inline.Record != record)) _inline = default;
-                    bool trivia = IsTrivia(item.context);
                     string? speaker = _inline.Name ?? ResolveSpeaker(item.bmd, item.context);
-                    if (trivia)
-                    {
-                        string heading = ScreenWords.Get("dialogue.trivia", "Trivia");
-                        speaker = speaker == null ? heading : $"{heading}，{speaker}";
-                    }
+                    string? trivia = TriviaHeading(item.context, speaker);
+                    if (trivia != null) speaker = trivia;
 
                     // Continuation rule (as P4G does it): while the SAME speaker keeps
                     // talking, announce the name once and then read only the text — they
@@ -359,7 +355,7 @@ internal unsafe class DialogueReader
                     // same speaker, still inside the same message context. Re-triggering an
                     // interaction opens a new context, so the name comes back on its own —
                     // no timer needed.
-                    bool sameSpeaker = !trivia && speaker != null && speaker == _lastSpeaker
+                    bool sameSpeaker = trivia == null && speaker != null && speaker == _lastSpeaker
                                        && item.context == _lastContextSeen
                                        && item.bmd == _lastBmd && item.mode == 1;
 
@@ -553,15 +549,17 @@ internal unsafe class DialogueReader
 
     private nint _triviaWindow, _triviaTitle;
 
-    // TRIVIA_WIN.SPD uses sprite 1 for title types 2 and 3, sprite 2 for system messages.
-    private bool IsTrivia(nint context)
+    // Rank-up messages share this window. Trivia has a visible topic in the name field.
+    private string? TriviaHeading(nint context, string? topic)
     {
-        int style = 0, title = 0;
-        nint window = 0;
-        return Native.GameLanguage.IsChinese && context != 0 && _triviaWindow != 0
-            && TryReadRaw(context + 0x1C, &style, 4) && style == 1
+        if (topic == null || !Native.GameLanguage.IsChinese || context == 0 || _triviaWindow == 0) return null;
+        int style = 0, title = 0, hidden = 0;
+        nint window = 0, name = 0;
+        return TryReadRaw(context + 0x1C, &style, 4) && style == 1
             && TryReadRaw(context + 0x388, &window, 8) && window == _triviaWindow
-            && TryReadRaw(_triviaTitle, &title, 4) && title is 2 or 3;
+            && TryReadRaw(_triviaTitle, &title, 4) && title is 2 or 3
+            && TryReadRaw(context + 0x20, &name, 8) && TryReadRaw(name + 0x6C, &hidden, 4) && hidden == 0
+            ? $"{ScreenWords.Get("dialogue.trivia", "Trivia")}，{topic}" : null;
     }
 
     private void SetTriviaWindow(nint address)
