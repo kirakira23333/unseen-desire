@@ -17275,8 +17275,8 @@ itemget.times	DE	ff0edb6e	{s1} mal {s2}
 itemget.times	ES	ff0edb6e	{s1} por {s2}
 itemget.times	JP	ff0edb6e	{s1}×{s2}
 itemget.times	KR	ff0edb6e	{s1}×{s2}
-itemget.times	SC	ff0edb6e	{s1}×{s2}
-itemget.times	TC	ff0edb6e	{s1}×{s2}
+itemget.times	SC	ff0edb6e	{s1} ×{s2}
+itemget.times	TC	ff0edb6e	{s1} ×{s2}
 name.cap	FR	7ede332d	majuscule {s1}
 name.cap	IT	7ede332d	maiuscola {s1}
 name.cap	DE	7ede332d	groß {s1}

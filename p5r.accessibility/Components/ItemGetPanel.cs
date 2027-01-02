@@ -22,6 +22,7 @@ internal unsafe class ItemGetPanel
     private const string TaskName = "got search object(FLD)";
     private const int PanelFunction = 0x12BB5F0;
     private const int StateShown = 3;
+    private const int PanelSize = 0x194, Sprites = 0x20;
 
     private readonly Thread _thread;
 
@@ -31,9 +32,25 @@ internal unsafe class ItemGetPanel
         _thread.Start();
     }
 
+    // Only the visible panel owns the confirm button, after its opening delay.
+    private static nint ShownPanel(byte* w)
+    {
+        nint work = TaskRegistry.WorkOf(TaskRegistry.FindNode(TaskName, PanelFunction));
+        return TryReadRaw(work, w, PanelSize) && *(int*)w == StateShown
+            && (w[4] & 0x11) == 1 && *(float*)(w + 0x190) <= 0 ? work : 0;
+    }
+
+    internal static string? ConfirmHint()
+    {
+        byte* w = stackalloc byte[PanelSize];
+        nint work = ShownPanel(w);
+        if (work == 0 || ScreenWords.SpriteName(work + Sprites, 7) is not { } label) return null;
+        return $"{KeyBindings.PromptKey(KeyBindings.Confirm)} {label}";
+    }
+
     private void Poll()
     {
-        byte* w = stackalloc byte[0x58];
+        byte* w = stackalloc byte[PanelSize];
         nint spokenWork = 0;
         string spokenKey = "";
 
@@ -44,9 +61,8 @@ internal unsafe class ItemGetPanel
             {
                 if (!GameHasFocus()) continue;
 
-                nint work = TaskRegistry.WorkOf(TaskRegistry.FindNode(TaskName, PanelFunction));
-                if (work == 0 || !TryReadRaw(work, w, 0x58)) { spokenWork = 0; continue; }
-                if (*(int*)w != StateShown) continue;
+                nint work = ShownPanel(w);
+                if (work == 0) { spokenWork = 0; continue; }
                 int n = *(int*)(w + 0x50);
                 if (n is <= 0 or > 4) continue;
 
@@ -56,7 +72,9 @@ internal unsafe class ItemGetPanel
                 spokenWork = work;
                 spokenKey = key;
 
-                var got = new List<string>();
+                // P5_GET_BONUS_01.SPD uses separate letters in some languages.
+                string title = ScreenWords.Get("itemget.got", ScreenWords.SpriteName(work + Sprites, 3) ?? "");
+                var got = new List<string> { title };
                 for (int i = 0; i < n; i++)
                 {
                     byte* e = w + 0x30 + i * 8;
@@ -71,8 +89,7 @@ internal unsafe class ItemGetPanel
                     if (what == null) Log($"[ItemGet] entry {i}: kind {kind}, raw {Convert.ToHexString(new ReadOnlySpan<byte>(e, 8))}");
                     else got.Add(what);
                 }
-                string word = ScreenWords.Get("itemget.got", "Got");   // the banner's GET!! (FIELD\PANEL\SEARCH_OBJ\P5_GET_BONUS_01.SPD 3 + 11)
-                Speech.SayAsync(got.Count > 0 ? word + " " + string.Join(", ", got) + "." : word + "!");
+                Speech.SayAsync(string.Join("\n", got));
             }
             catch (Exception ex)
             {
@@ -85,6 +102,6 @@ internal unsafe class ItemGetPanel
     private static string Item(int id, int amount)
     {
         string name = ItemText.ItemName(id) ?? $"item {id:X4}";
-        return amount > 1 ? ModWords.Fill("itemget.times", "{s1} times {s2}", ("s1", name), ("s2", amount)) : name;
+        return ModWords.Fill("itemget.times", "{s1} times {s2}", ("s1", name), ("s2", amount));
     }
 }

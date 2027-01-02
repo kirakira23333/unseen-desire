@@ -569,7 +569,7 @@ internal unsafe class DialogueReader
 
         int slot = CommonDialogSlot(context);
         bool system = slot >= 0 ? !IsLoadConfirmation(context, slot) : IsFieldSystemPrompt(context);
-        return system ? SystemTitle() : null;
+        return system ? ScreenWords.SpriteName(_popupSprites, 2) : null;
     }
 
     private void SetPopupWindow(nint address)
@@ -625,27 +625,6 @@ internal unsafe class DialogueReader
         return load != 0 && TryReadRaw(load + 0x14, &state, 4) && state == 16
             && TryReadRaw(load + 0xE68, &dialog, 4) && dialog == slot
             && TryReadRaw(load + 0xE60, &messages, 8) && TryReadRaw(context + 8, &bmd, 8) && messages == bmd;
-    }
-
-    // TRIVIA_WIN.SPD stores the system heading in the name of sprite 2.
-    private string? SystemTitle()
-    {
-        nint handle = 0, entries = 0;
-        int count = 0;
-        if (!TryReadRaw(_popupSprites, &handle, 8) || !TryReadRaw(handle + 0x18, &entries, 8)
-            || !TryReadRaw(handle + 0x20, &count, 4) || count > 4096) return null;
-        for (int i = 0; i < count; i++)
-        {
-            nint sprite = 0, record = 0;
-            int id = 0;
-            if (TryReadRaw(entries + i * 8, &sprite, 8) && TryReadRaw(sprite + 0x14, &id, 4) && id == 2
-                && TryReadRaw(sprite + 0x30, &record, 8))
-            {
-                string title = ReadCStringRpm(record + 0x70, 32);
-                return title.Length > 0 ? title : null;
-            }
-        }
-        return null;
     }
 
     internal DialogueReader(IReloadedHooks hooks)

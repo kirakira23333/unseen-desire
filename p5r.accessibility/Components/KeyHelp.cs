@@ -160,6 +160,11 @@ internal sealed class KeyHelp
     {
         try
         {
+            if (ItemGetPanel.ConfirmHint() is { } hint)
+            {
+                Speech.SayAsync(hint);
+                return;
+            }
             string screen = Screen();
             string line = Line(screen);
             Speech.SayAsync(line);

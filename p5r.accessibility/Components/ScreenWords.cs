@@ -92,6 +92,27 @@ internal static class ScreenWords
 
     private static readonly string[] Tactics = { "Act Freely", "Full Assault", "Conserve SP", "Heal/Support", "Direct Commands" };
 
+    // Some sprite records carry the on-screen label as their ASCII name.
+    internal static unsafe string? SpriteName(nint handlePointer, int spriteId)
+    {
+        nint handle = 0, entries = 0;
+        int count = 0;
+        if (!TryReadRaw(handlePointer, &handle, 8) || !TryReadRaw(handle + 0x18, &entries, 8)
+            || !TryReadRaw(handle + 0x20, &count, 4) || count > 4096) return null;
+        for (int i = 0; i < count; i++)
+        {
+            nint sprite = 0, record = 0;
+            int id = 0;
+            if (TryReadRaw(entries + i * 8, &sprite, 8) && TryReadRaw(sprite + 0x14, &id, 4) && id == spriteId
+                && TryReadRaw(sprite + 0x30, &record, 8))
+            {
+                string label = ReadCStringRpm(record + 0x70, 32);
+                return label.Length > 0 ? label : null;
+            }
+        }
+        return null;
+    }
+
     /// <summary>A screen's words in the game's language - its picture's own - or <paramref name="english"/> (English, or not written yet).</summary>
     internal static string Get(string key, string english) => Get(key, english, Native.GameLanguage.Code, Native.GameLanguage.IsEnglish ? null : Table());
 
