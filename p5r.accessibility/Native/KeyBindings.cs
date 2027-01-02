@@ -58,17 +58,16 @@ internal static unsafe class KeyBindings
     /// the game draws them right now; null when none can be read.</summary>
     internal static string? Keys(int action) => PadInUse ? Buttons(action) : KeyboardKeys(action);
 
-    /// <summary>The single key or controller icon the game puts on a field prompt.</summary>
+    /// <summary>The primary binding for the player's input device.</summary>
     internal static string PromptKey(int action)
     {
-        nint input = 0;
-        int device = 0;
-        if (!TryReadRaw(InputManager, &input, 8) || !TryReadRaw(input + DeviceOffset, &device, 4)) return "";
-        if (device != KeyboardDevice)
+        // Match StickWalker's device choice even before it restores the keyboard icons.
+        if (PadInUse)
         {
             int icon = 0;
-            nint name = 0;
-            if (!TryReadRaw(input + 0x38 + action * 4, &icon, 4) || (uint)icon >= 88 ||
+            nint input = 0, name = 0;
+            if (!TryReadRaw(InputManager, &input, 8) ||
+                !TryReadRaw(input + 0x38 + action * 4, &icon, 4) || (uint)icon >= 88 ||
                 !TryReadRaw(BaseAddress + 0x196E150 + icon * 8, &name, 8)) return "";
             return ReadCStringRpm(name, 32).ToUpperInvariant();
         }
