@@ -44,9 +44,11 @@ internal unsafe class ItemGetPanel
     {
         byte* w = stackalloc byte[PanelSize];
         nint work = ShownPanel(w);
-        if (work == 0 || ScreenWords.SpriteName(work + Sprites, 7) is not { } label) return null;
-        return $"{KeyBindings.PromptKey(KeyBindings.Confirm)} {label}";
+        return work != 0 ? ConfirmHint(work) : null;
     }
+
+    private static string? ConfirmHint(nint work) => ScreenWords.SpriteName(work + Sprites, 7) is { } label
+        ? $"{KeyBindings.PromptKey(KeyBindings.Confirm)} {label}" : null;
 
     private void Poll()
     {
@@ -89,6 +91,7 @@ internal unsafe class ItemGetPanel
                     if (what == null) Log($"[ItemGet] entry {i}: kind {kind}, raw {Convert.ToHexString(new ReadOnlySpan<byte>(e, 8))}");
                     else got.Add(what);
                 }
+                if (KeyHelp.OnOpen && ConfirmHint(work) is { } hint) got.Add(hint);
                 Speech.SayAsync(string.Join("\n", got));
             }
             catch (Exception ex)
