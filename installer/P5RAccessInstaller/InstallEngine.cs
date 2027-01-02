@@ -6,7 +6,10 @@ namespace P5RAccessInstaller;
 /// <param name="Latest">The Stable version.</param>
 /// <param name="Testing">The Testing version, only when it is newer than Stable.</param>
 public sealed record InstallState(string? GameExe, ReloadedInfo? Reloaded, string? InstalledVersion, Manifest? Latest, string? Problem, Manifest? Testing = null,
-                                  InstallOptions? Options = null);
+                                  InstallOptions? Options = null)
+{
+    public string[] GameExes { get; init; } = [];
+}
 
 /// <summary>The window's three options (Haru, 2026-12-06; plans\2026-12-06-installer-options.md): the mod when the game is started from Steam,
 /// Reloaded's console hidden, the shortcuts.</summary>
@@ -89,8 +92,9 @@ public sealed class InstallEngine
 
     public async Task<InstallState> RefreshAsync(CancellationToken ct)
     {
-        string? game = _opt.GameExe ?? SteamLocator.FindGameExe();
         var reloaded = ReloadedSetup.FindExisting();
+        string[] games = _opt.GameExe == null ? SteamLocator.Detect(reloaded?.AppsDir) : [SteamLocator.Validate(_opt.GameExe)];
+        string? game = games.Length == 1 ? games[0] : null;
         string? installed = reloaded != null ? PackageSync.Installed(reloaded.ModsDir)?.Version : null;
         Manifest? latest = null, testing = null;
         string? problem = null;
@@ -101,7 +105,7 @@ public sealed class InstallEngine
             if (testing != null && Manifest.ParseVersion(testing.Version) <= Manifest.ParseVersion(latest.Version)) testing = null;
         }
         catch (Exception ex) { problem = $"无法从 {_source.Describe} 获取 Mod 版本信息。请检查网络连接后重新打开安装器。\n{ex.Message}"; }
-        return new InstallState(game, reloaded, installed, latest, problem, testing, CurrentOptions(game, reloaded));
+        return new InstallState(game, reloaded, installed, latest, problem, testing, CurrentOptions(game, reloaded)) { GameExes = games };
     }
 
     /// <summary>Written into the mod's folder after a run: the options have been shown once, so from then on the boxes start as the PC is.</summary>
@@ -113,7 +117,7 @@ public sealed class InstallEngine
     /// <summary>The boxes as the PC is: the bootstrapper in the game's folder, Reloaded's console off, a shortcut there — so a shortcut the
     /// player deleted stays deleted (Haru, 2026-12-06: "whenever we update ... a new shortcut will be made, we want to remove that"). The
     /// defaults only the first time the options are shown (no marker in the mod's folder).</summary>
-    InstallOptions CurrentOptions(string? game, ReloadedInfo? reloaded)
+    internal InstallOptions CurrentOptions(string? game, ReloadedInfo? reloaded)
     {
         if (reloaded == null || !File.Exists(Path.Combine(reloaded.ModsDir, Product.ModId, OptionsMarker))) return InstallOptions.Defaults;
         bool steam = game != null && File.Exists(game) && SteamStart.IsOn(Path.GetDirectoryName(game)!);
@@ -143,13 +147,7 @@ public sealed class InstallEngine
     async Task<bool> Run(InstallState state, InstallMode mode, string folder, InstallKind kind, Manifest? chosen, InstallOptions options, CancellationToken ct)
     {
         // 1. the game
-        string? game = state.GameExe;
-        if (game == null || !File.Exists(game))
-        {
-            _ui.Log("在 Steam 库中找不到《女神异闻录 5 皇家版》，请手动选择 P5R.exe。");
-            game = _ui.BrowseForFile($"选择游戏程序 {Product.GameExe}", $"{Product.GameExe}|{Product.GameExe}");
-            if (game == null) { _ui.Log("未选择游戏，已取消安装。"); return false; }
-        }
+        string game = SteamLocator.Validate(state.GameExe);
         string gameDir = Path.GetDirectoryName(game)!;
         _ui.Log($"游戏路径 {game}");
         if (Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Product.GameExe)).Length > 0)
@@ -186,6 +184,7 @@ public sealed class InstallEngine
             (download == 0 ? "所有文件均为最新，无需下载。\n"
                 : $"需下载约 {Mb(download)}{(newReloaded ? "（含 Reloaded II）" : "")}。共 {release.Files.Count} 个文件，本次安装 {todo.Count} 个。\n") +
             $"{drive.Name.TrimEnd('\\', ':')} 盘需要约 {Mb(need)} 空间，当前可用 {Mb(drive.AvailableFreeSpace)}。\n\n安装位置和选项\n" +
+            $" · 游戏程序 {game}\n" +
             (newReloaded ? $" · Reloaded II 安装目录 {folder}\n" : $" · 使用现有的 Reloaded II 目录 {reloaded!.RootDir}\n") +
             $" · Mod 安装目录 {modDir}\n" +
             (extract ? $" · 将从本机游戏提取约 {Mb(GameDataExtractor.ApproxBytes)} 的数据到 {dataDir}\n" : "") +

@@ -11,6 +11,17 @@ public static class AppConfigWriter
 {
     static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
 
+    public static string? GamePath(string appsDir)
+    {
+        string config = Path.Combine(appsDir, Product.AppId, "AppConfig.json");
+        try
+        {
+            var root = JsonNode.Parse(File.ReadAllText(config)) as JsonObject;
+            return root?["AppLocation"]?.ToString();
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <param name="dontInject">Reloaded's "Don't Inject Loader": true while the game loads Reloaded by itself (SteamStart's ASI loader),
     /// or Reloaded's own launch would load it a second time; null leaves it as it is.</param>
     public static string Merge(string existingJson, string gameExe, out bool startedOver, bool? dontInject = null)
@@ -22,6 +33,7 @@ public static class AppConfigWriter
         root["AppId"] ??= Product.AppId;
         root["AppName"] ??= Product.AppName;
         root["AppLocation"] = gameExe;
+        root["WorkingDirectory"] = Path.GetDirectoryName(gameExe);
         root["AppArguments"] ??= "";
         root["AutoInject"] ??= false;
         if (dontInject is bool d) root["DontInject"] = d;

@@ -2,22 +2,16 @@ using System.Windows.Forms.Automation;
 
 namespace P5RAccessInstaller;
 
-/// <summary>
-/// The installer's window, ONE page top to bottom, every control a stock Win32 one NVDA reads with no extra work (P4G's window,
-/// adapted): the status summary; which version, only while a Testing version is up (Stable or Testing; focus starts here, so a
-/// player hears the choice); how to install (with Reloaded II — recommended for more mods — or without it); the folder for
-/// Reloaded II with Browse; the options (Steam start, Reloaded's console, the shortcuts: Haru, 2026-12-06); Install; the progress log and
-/// the latest line. Every line goes to the log, a status-bar label and
-/// a UIA notification that speaks without moving focus. With a Reloaded II already on the PC the way and the folder are hidden:
-/// the mod is added to it.
-/// </summary>
+/// <summary>Game selection, installation options and a live progress log for screen readers.</summary>
 public class MainForm : Form, IUserInteraction
 {
     readonly InstallEngine _engine;
     InstallState _state = new(null, null, null, null, null);
     bool _busy;
 
-    readonly TableLayoutPanel _root = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 7 };
+    readonly TableLayoutPanel _root = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8, Padding = new Padding(10) };
+    readonly TableLayoutPanel _gameRow = new() { Dock = DockStyle.Top, ColumnCount = 4, RowCount = 1, AutoSize = true, Enabled = false };
+    readonly ComboBox _game = new() { AccessibleName = "游戏主目录，包含 P5R.exe", Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
     readonly Label _summary = new() { AutoSize = true, AccessibleName = "安装状态" };
     readonly GroupBox _versionBox = new() { Text = "选择版本", AccessibleName = "选择版本", AutoSize = true, Dock = DockStyle.Top, Visible = false };
     readonly RadioButton _stable = new() { AutoSize = true, Checked = true };
@@ -27,7 +21,7 @@ public class MainForm : Form, IUserInteraction
     readonly RadioButton _without = new() { Text = "将 Reloaded II 安装到游戏目录下的 Mod 文件夹中（隐藏运行）", AutoSize = true };
     readonly Label _folderLabel = new() { Text = "Reloaded II 安装目录", AutoSize = true };
     readonly TextBox _folder = new() { AccessibleName = "Reloaded II 安装目录", Width = 520 };
-    readonly Button _browse = new() { Text = "浏览…", AccessibleName = "浏览文件夹", AutoSize = true };
+    readonly Button _browse = new() { Text = "浏览…", AccessibleName = "浏览 Reloaded II 安装目录", AutoSize = true };
     readonly GroupBox _optionsBox = new() { Text = "安装选项", AccessibleName = "安装选项", AutoSize = true, Dock = DockStyle.Top };
     readonly CheckBox _steamStart = new() { Text = "从 Steam 启动游戏时自动加载 Mod（推荐）", AutoSize = true };
     readonly CheckBox _hideConsole = new() { Text = "隐藏 Reloaded II 控制台窗口（影响所有使用 Reloaded II 的游戏）", AutoSize = true };
@@ -44,8 +38,25 @@ public class MainForm : Form, IUserInteraction
     public MainForm(Options opt)
     {
         _engine = new InstallEngine(this, opt);
-        Text = $"{Product.Name} 中文安装器 · kirakira23333{(opt.Test ? "（测试模式）" : "")}";
-        Width = 820; Height = 600; StartPosition = FormStartPosition.CenterScreen;
+        Text = $"{Product.Name} 中文安装器 {typeof(MainForm).Assembly.GetName().Version!.ToString(3)} · kirakira23333{(opt.Test ? "（测试模式）" : "")}";
+        StartPosition = FormStartPosition.CenterScreen;
+        ClientSize = new Size(850, 640);
+        MinimumSize = new Size(810, 580);
+
+        var browseGame = new Button { Text = "浏览游戏目录…", AutoSize = true, TabIndex = 1 };
+        var detect = new Button { Text = "重新检测", AccessibleName = "重新检测游戏目录", AutoSize = true, TabIndex = 2 };
+        _gameRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _gameRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        _gameRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _gameRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _gameRow.Controls.Add(new Label { Text = "游戏主目录", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
+        _gameRow.Controls.Add(_game, 1, 0);
+        _gameRow.Controls.Add(browseGame, 2, 0);
+        _gameRow.Controls.Add(detect, 3, 0);
+        _game.TabIndex = 0;
+        _game.SelectedIndexChanged += (_, _) => SelectGame();
+        browseGame.Click += (_, _) => BrowseGame();
+        detect.Click += (_, _) => ShowGames(SteamLocator.Detect(_state.Reloaded?.AppsDir), _state.GameExe);
 
         var way = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
         way.Controls.Add(_with); way.Controls.Add(_without);
@@ -64,25 +75,25 @@ public class MainForm : Form, IUserInteraction
         _optionsBox.Controls.Add(options);
 
         _root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        _root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        _root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        _root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        _root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        _root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int row = 0; row < 6; row++) _root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _root.Controls.Add(_summary, 0, 0);
-        _root.Controls.Add(_versionBox, 0, 1);
-        _root.Controls.Add(_wayBox, 0, 2);
-        _root.Controls.Add(_optionsBox, 0, 3);
+        _root.Controls.Add(_gameRow, 0, 1);
+        _root.Controls.Add(_versionBox, 0, 2);
+        _root.Controls.Add(_wayBox, 0, 3);
+        _root.Controls.Add(_optionsBox, 0, 4);
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false };
         buttons.Controls.Add(_install); buttons.Controls.Add(_update); buttons.Controls.Add(_reinstall);
         _install.TabIndex = 0; _update.TabIndex = 1; _reinstall.TabIndex = 2;
-        _root.Controls.Add(buttons, 0, 4);
-        _root.Controls.Add(_log, 0, 5);
-        _root.Controls.Add(_live, 0, 6);
-        _summary.TabIndex = 0; _versionBox.TabIndex = 1; _wayBox.TabIndex = 2; _optionsBox.TabIndex = 3; buttons.TabIndex = 4; _log.TabIndex = 5; _live.TabIndex = 6;
+        _root.Controls.Add(buttons, 0, 5);
+        _root.Controls.Add(_log, 0, 6);
+        _root.Controls.Add(_live, 0, 7);
+        foreach (Control c in _root.Controls) c.TabIndex = _root.GetRow(c);
         Controls.Add(_root);
+        if (!SystemInformation.HighContrast &&
+            Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", null) is 0)
+            ApplyDarkColors(this);
 
         // the folder follows the way chosen until the player types or browses one
         _with.CheckedChanged += (_, _) => { if (!_folderTyped) _folder.Text = InstallEngine.DefaultFolder(Mode, _state.GameExe); };
@@ -107,12 +118,68 @@ public class MainForm : Form, IUserInteraction
             try { await RefreshState(); }
             catch (Exception ex) { Log("检查运行环境失败。" + ex.Message); }
             if (IsDisposed || !IsHandleCreated) return;
-            // the TOP of the window first (Haru, 2026-12-06: "take me to the top"): the version while a Testing one is up, else how to install
-            // (a new install), else the options - the player reads down to the buttons
-            if (_versionBox.Visible) (_testing.Checked ? _testing : _stable).Focus();
-            else if (_wayBox.Visible) (_without.Checked ? _without : _with).Focus();
-            else _steamStart.Focus();
+            _game.Focus();
         };
+    }
+
+    // Keep button text legible on light visual styles and cover Windows 10's client area.
+    static void ApplyDarkColors(Control control)
+    {
+        control.ForeColor = Color.WhiteSmoke;
+        control.BackColor = control is TextBox or ListBox or ComboBox or Button ? Color.FromArgb(54, 54, 54) : Color.FromArgb(32, 32, 32);
+        if (control is Button button)
+        {
+            button.FlatStyle = FlatStyle.Flat;
+            button.FlatAppearance.BorderColor = Color.Gray;
+            button.FlatAppearance.MouseOverBackColor = Color.FromArgb(70, 70, 70);
+        }
+        if (control is ComboBox combo) combo.FlatStyle = FlatStyle.Flat;
+        foreach (Control child in control.Controls) ApplyDarkColors(child);
+    }
+
+    void ShowGames(string[] games, string? selected)
+    {
+        if (selected != null && !games.Contains(selected, StringComparer.OrdinalIgnoreCase) && File.Exists(selected))
+            games = [..games, selected];
+        _game.Items.Clear();
+        foreach (string exe in games) _game.Items.Add(Path.GetDirectoryName(exe)!);
+        _game.SelectedIndex = games.Length == 1 ? 0 :
+            Array.FindIndex(games, p => string.Equals(p, selected, StringComparison.OrdinalIgnoreCase));
+        if (_game.SelectedIndex < 0)
+        {
+            SelectGame();
+            Log(games.Length == 0 ? "没有找到游戏，请浏览并选择包含 P5R.exe 的主目录。"
+                : $"找到 {games.Length} 个游戏目录，请从列表中选择实际启动游戏的位置。");
+        }
+    }
+
+    void SelectGame()
+    {
+        string? game = _game.SelectedItem is string dir ? Path.Combine(dir, Product.GameExe) : null;
+        _state = _state with { GameExe = game };
+        if (!_folderTyped) _folder.Text = InstallEngine.DefaultFolder(Mode, game);
+        if (game != null)
+        {
+            _steamStart.Checked = _engine.CurrentOptions(game, _state.Reloaded).SteamStart;
+            Log($"游戏程序 {game}");
+        }
+    }
+
+    void BrowseGame()
+    {
+        using var dialog = new FolderBrowserDialog { Description = "选择包含 P5R.exe 的游戏主目录", UseDescriptionForTitle = true,
+            SelectedPath = _game.Text, ShowNewFolderButton = false };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            string dir = Path.GetDirectoryName(SteamLocator.Validate(dialog.SelectedPath))!;
+            if (!_game.Items.Contains(dir)) _game.Items.Add(dir);
+            _game.SelectedItem = dir;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Error("游戏目录无效", ex.Message);
+        }
     }
 
     InstallMode Mode => _without.Checked ? InstallMode.WithoutReloaded : InstallMode.WithReloaded;
@@ -123,18 +190,20 @@ public class MainForm : Form, IUserInteraction
     async Task RefreshState()
     {
         Log("正在检查游戏、运行环境和最新版本…");
+        string? selected = _state.GameExe;
         _state = await _engine.RefreshAsync(CancellationToken.None);
         if (IsDisposed || !IsHandleCreated) return;
         string reloaded = _state.Reloaded?.RootDir ?? "未安装";
         string versions = _state.Testing != null ? $"稳定版 {_state.Latest!.Version}，测试版 {_state.Testing.Version}。" : $"最新版本 {_state.Latest?.Version ?? "未知"}。";
-        _summary.Text = $"游戏路径 {_state.GameExe ?? "未找到"}。Reloaded II {reloaded}。当前版本 {_state.InstalledVersion ?? "未安装"}。{versions}";
+        _summary.Text = $"当前版本 {_state.InstalledVersion ?? "未安装"}。{versions}Reloaded II {reloaded}。";
         _summary.AccessibleName = "安装状态。" + _summary.Text;
-        _wayBox.Visible = _state.Reloaded == null;   // a Reloaded already there: the mod goes into it
-        if (!_folderTyped) _folder.Text = InstallEngine.DefaultFolder(Mode, _state.GameExe);
+        _wayBox.Visible = _state.Reloaded == null;
         _versionBox.Visible = _state.Testing != null;
         // the options as the PC is (the defaults the first time they are shown): a shortcut the player deleted stays unchecked
         var o = _state.Options ?? InstallOptions.Defaults;
-        _steamStart.Checked = o.SteamStart; _hideConsole.Checked = o.HideConsole; _shortcuts.Checked = o.Shortcuts;
+        _hideConsole.Checked = o.HideConsole; _shortcuts.Checked = o.Shortcuts;
+        ShowGames(_state.GameExes, selected);
+        _gameRow.Enabled = !_busy;
         _settingVersion = true;
         if (_state.Testing != null)
         {
@@ -173,10 +242,17 @@ public class MainForm : Form, IUserInteraction
     async Task RunInstall(InstallKind kind)
     {
         if (_busy) { Log("正在安装，请稍候。"); return; }
+        if (_state.GameExe == null)
+        {
+            Error("请选择游戏目录", "请从列表中选择游戏，或浏览包含 P5R.exe 的主目录。");
+            _game.Focus();
+            return;
+        }
         string folder = _folder.Text.Trim();
         // the same check the install makes (InstallEngine.FolderProblem), said before anything starts
         if (_state.Reloaded == null && InstallEngine.FolderProblem(folder, Path.GetDirectoryName(_state.GameExe ?? "")) is { } problem) { Error("请选择其他文件夹", problem); return; }
         _busy = true;
+        _gameRow.Enabled = false;
         _install.Enabled = _update.Enabled = _reinstall.Enabled = false;
         try
         {
@@ -191,7 +267,7 @@ public class MainForm : Form, IUserInteraction
         finally
         {
             try { await RefreshState(); }
-            finally { _busy = false; _install.Enabled = _update.Enabled = _reinstall.Enabled = _state.Latest != null; }
+            finally { _busy = false; _gameRow.Enabled = true; ShowButtons(); }
         }
     }
 
@@ -228,9 +304,4 @@ public class MainForm : Form, IUserInteraction
         MessageBox.Show(this, m, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
     });
 
-    public string? BrowseForFile(string title, string filter) => OnUi(() =>
-    {
-        using var d = new OpenFileDialog { Title = title, Filter = filter, CheckFileExists = true };
-        return d.ShowDialog(this) == DialogResult.OK ? d.FileName : null;
-    });
 }

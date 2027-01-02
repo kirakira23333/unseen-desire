@@ -10,8 +10,12 @@ static class Program
         if (args.Length >= 2 && args[0] == "--extract-to")
         {
             var ui = new FileLog(Path.Combine(args[1], "extract_log.txt"));
-            string game = args.Length >= 3 ? args[2] : Path.GetDirectoryName(SteamLocator.FindGameExe() ?? "") ?? "";
-            try { ui.Log($"已提取 {GameDataExtractor.Extract(args[1], game, ui, CancellationToken.None)} 个文件。"); }
+            try
+            {
+                string game = args.Length >= 3 ? args[2] : SteamLocator.Detect(null) is [var exe] ? Path.GetDirectoryName(exe)!
+                    : throw new IOException("请在 --extract-to 的输出目录后指定游戏主目录。");
+                ui.Log($"已提取 {GameDataExtractor.Extract(args[1], game, ui, CancellationToken.None)} 个文件。");
+            }
             catch (Exception ex) { ui.Error("提取失败", ex.ToString()); Environment.ExitCode = 1; }
             return;
         }
@@ -39,6 +43,9 @@ static class Program
             return;
         }
         ApplicationConfiguration.Initialize();
+#pragma warning disable WFO5001
+        Application.SetColorMode(SystemColorMode.System);
+#pragma warning restore WFO5001
         // one readable sentence instead of the WinForms crash dialog's stack trace
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) =>
@@ -57,6 +64,5 @@ sealed class FileLog : IUserInteraction
     public void Log(string line) => File.AppendAllText(_path, line + Environment.NewLine);
     public bool AskYesNo(string title, string question) { Log(title + "。" + question); return true; }
     public void Error(string title, string message) => Log("错误。" + title + "。" + message);
-    public string? BrowseForFile(string title, string filter) => null;
     public void Progress(string what, int percent) { if (percent % 25 == 0) Log($"{what}，{percent}%"); }
 }
