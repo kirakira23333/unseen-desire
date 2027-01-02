@@ -343,8 +343,8 @@ internal unsafe class DialogueReader
                     if (item.inline != null && item.context != 0) _inline = (item.context, record, item.inline);
                     else if (_inline.Name != null && (_inline.Context != item.context || _inline.Record != record)) _inline = default;
                     string? speaker = _inline.Name ?? ResolveSpeaker(item.bmd, item.context);
-                    string? trivia = TriviaHeading(item.context, speaker);
-                    if (trivia != null) speaker = trivia;
+                    string? heading = PopupHeading(item.context, speaker);
+                    if (heading != null) speaker = heading;
 
                     // Continuation rule (as P4G does it): while the SAME speaker keeps
                     // talking, announce the name once and then read only the text — they
@@ -355,7 +355,7 @@ internal unsafe class DialogueReader
                     // same speaker, still inside the same message context. Re-triggering an
                     // interaction opens a new context, so the name comes back on its own —
                     // no timer needed.
-                    bool sameSpeaker = trivia == null && speaker != null && speaker == _lastSpeaker
+                    bool sameSpeaker = heading == null && speaker != null && speaker == _lastSpeaker
                                        && item.context == _lastContextSeen
                                        && item.bmd == _lastBmd && item.mode == 1;
 
@@ -547,30 +547,112 @@ internal unsafe class DialogueReader
         return sb.Length > 0 ? sb.ToString() : null;
     }
 
-    private nint _triviaWindow, _triviaTitle;
+    private nint _popupWindow, _popupTitle, _popupInstances, _popupSprites;
 
-    // Rank-up messages share this window. Trivia has a visible topic in the name field.
-    private string? TriviaHeading(nint context, string? topic)
+    private string? PopupHeading(nint context, string? topic)
     {
-        if (topic == null || !Native.GameLanguage.IsChinese || context == 0 || _triviaWindow == 0) return null;
-        int style = 0, title = 0, hidden = 0;
-        nint window = 0, name = 0;
-        return TryReadRaw(context + 0x1C, &style, 4) && style == 1
-            && TryReadRaw(context + 0x388, &window, 8) && window == _triviaWindow
-            && TryReadRaw(_triviaTitle, &title, 4) && title is 2 or 3
-            && TryReadRaw(context + 0x20, &name, 8) && TryReadRaw(name + 0x6C, &hidden, 4) && hidden == 0
-            ? $"{ScreenWords.Get("dialogue.trivia", "Trivia")}，{topic}" : null;
+        int style = 0, title = 0;
+        nint window = 0;
+        if (context == 0 || _popupWindow == 0 || !TryReadRaw(context + 0x1C, &style, 4) || style != 1
+            || !TryReadRaw(context + 0x388, &window, 8) || window != _popupWindow
+            || !TryReadRaw(_popupTitle, &title, 4)) return null;
+
+        // Rank-up messages share this window. Trivia has a visible topic in the name field.
+        if (title is 2 or 3)
+        {
+            nint name = 0;
+            int hidden = 0;
+            return topic != null && Native.GameLanguage.IsChinese
+                && TryReadRaw(context + 0x20, &name, 8) && TryReadRaw(name + 0x6C, &hidden, 4) && hidden == 0
+                ? $"{ScreenWords.Get("dialogue.trivia", "Trivia")}，{topic}" : null;
+        }
+
+        int slot = CommonDialogSlot(context);
+        bool system = slot >= 0 ? !IsLoadConfirmation(context, slot) : IsFieldSystemPrompt(context);
+        return system ? SystemTitle() : null;
     }
 
-    private void SetTriviaWindow(nint address)
+    private void SetPopupWindow(nint address)
     {
-        _triviaWindow = address + 6 + *(int*)(address + 2);
-        _triviaTitle = address + 13 + *(int*)(address + 9);
+        _popupWindow = address + 6 + *(int*)(address + 2);
+        _popupTitle = address + 13 + *(int*)(address + 9);
+    }
+
+    private void SetPopupInstances(nint address) => _popupInstances = address + 15 + *(int*)(address + 11);
+    private void SetPopupSprites(nint address) => _popupSprites = address + 7 + *(int*)(address + 3);
+
+    private int CommonDialogSlot(nint context)
+    {
+        nint* instances = stackalloc nint[8];
+        if (!TryReadRaw(_popupInstances, instances, 8 * sizeof(nint))) return -1;
+        for (int i = 0; i < 8; i++)
+        {
+            int renderer = 0;
+            ushort state = 0; // Low byte is state (1 or 2), high byte is the hidden flag.
+            nint active = 0;
+            if (TryReadRaw(instances[i], &renderer, 4) && (uint)renderer < 64
+                && TryReadRaw(instances[i] + 4, &state, 2) && state is 1 or 2
+                && TryReadRaw(BaseAddress + ContextRegistryOffset + renderer * 0x40, &active, 8)
+                && active == context) return i;
+        }
+        return -1;
+    }
+
+    // The field also draws system prompts outside the common dialog slots.
+    private static bool IsFieldSystemPrompt(nint context)
+    {
+        byte* view = stackalloc byte[0x4E];
+        if (!TryReadRaw(context, view, 0x4E)) return false;
+        uint flags = *(uint*)view;
+        if ((flags & 0x80020038u) != 0 || (flags & 7) < 3
+            || *(nint*)(view + 8) == 0 || *(nint*)(view + 0x30) == 0 || *(nint*)(view + 0x38) == 0
+            || *(short*)(view + 0x48) < 0 || *(ushort*)(view + 0x4A) >= *(short*)(view + 0x4C))
+            return false;
+
+        nint eventSkip = Native.TaskRegistry.WorkOf(Native.TaskRegistry.FindNode("EventSkip"));
+        nint sprites = 0;
+        int mode = 0;
+        return !TryReadRaw(eventSkip, &sprites, 8) || sprites == 0
+            || !TryReadRaw(eventSkip + 0x30, &mode, 4) || mode != 2;
+    }
+
+    // The load menu owns its confirmation question. Completion uses the common window.
+    private static bool IsLoadConfirmation(nint context, int slot)
+    {
+        nint load = Native.TaskRegistry.WorkOf(Native.TaskRegistry.FindNode("load"));
+        int state = 0, dialog = 0;
+        nint messages = 0, bmd = 0;
+        return load != 0 && TryReadRaw(load + 0x14, &state, 4) && state == 16
+            && TryReadRaw(load + 0xE68, &dialog, 4) && dialog == slot
+            && TryReadRaw(load + 0xE60, &messages, 8) && TryReadRaw(context + 8, &bmd, 8) && messages == bmd;
+    }
+
+    // TRIVIA_WIN.SPD stores the system heading in the name of sprite 2.
+    private string? SystemTitle()
+    {
+        nint handle = 0, entries = 0;
+        int count = 0;
+        if (!TryReadRaw(_popupSprites, &handle, 8) || !TryReadRaw(handle + 0x18, &entries, 8)
+            || !TryReadRaw(handle + 0x20, &count, 4) || count > 4096) return null;
+        for (int i = 0; i < count; i++)
+        {
+            nint sprite = 0, record = 0;
+            int id = 0;
+            if (TryReadRaw(entries + i * 8, &sprite, 8) && TryReadRaw(sprite + 0x14, &id, 4) && id == 2
+                && TryReadRaw(sprite + 0x30, &record, 8))
+            {
+                string title = ReadCStringRpm(record + 0x70, 32);
+                return title.Length > 0 ? title : null;
+            }
+        }
+        return null;
     }
 
     internal DialogueReader(IReloadedHooks hooks)
     {
-        SigScan("8B 05 ?? ?? ?? ?? 48 8D 35 ?? ?? ?? ?? F3 0F 10 35 ?? ?? ?? ?? 0F 57 FF A8 02", "Trivia.Title", SetTriviaWindow);
+        SigScan("8B 05 ?? ?? ?? ?? 48 8D 35 ?? ?? ?? ?? F3 0F 10 35 ?? ?? ?? ?? 0F 57 FF A8 02", "CommonMessageDialog.Title", SetPopupWindow);
+        SigScan("83 F9 07 77 0F 48 63 C1 48 8D 0D ?? ?? ?? ?? 48 8B 04 C1 C3 33 C0 C3", "CommonMessageDialog.Instances", SetPopupInstances);
+        SigScan("48 8B 0D ?? ?? ?? ?? EB 02 33 C9 8B 84 24 A0 00 00 00 44 0F B6 C2 F3 0F 10 84 24 88 00 00 00 41 8B D1 89 44 24 48 8B 84 24 90 00 00 00", "CommonMessageDialog.Sprites", SetPopupSprites);
 
         // Shift + / anywhere: in the field, in a battle, with the map cursor open
         foreach (bool battle in new[] { false, true })
